@@ -8,9 +8,10 @@ inputs {
             url "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst"
         }
         hash algorithm=SHA-256
-        patches nixpkgs-fix-m2
+        patches nixpkgs-fix-m2 nixpkgs-fix-pyfilelock
     }
 }
 patches {
     nixpkgs-fix-m2 "https://github.com/Gskartwii/nixpkgs/commit/d230b5d3ea1a18bd5a271b68a90316021818e875.patch"
+    nixpkgs-fix-pyfilelock "https://github.com/NixOS/nixpkgs/commit/c42f09a343ccee488d9ddd3ca0575d0baafcf44b.patch"
 }

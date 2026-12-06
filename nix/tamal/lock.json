@@ -1,8 +1,9 @@
 {"v":"2.0.0"
 ,"i":{
-"nixpkgs":{"sn":"nixpkgs-src","kd":[1,{"ft":0,"ur":"https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst","ms":[],"ex":null}],"ha":{"al":0,"vl":"sha256-kTFKIqEYYC5XSV9vsMic8DpG/0cu+c0KPrglSt/AA0E="},"fv":"https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixexprs.tar.zst?rev=dd3cfcafd3168dacca0c76edcb40f60247041ade&lastModified=1796288735","ps":["nixpkgs-fix-m2"]}
+"nixpkgs":{"sn":"nixpkgs-src","kd":[1,{"ft":0,"ur":"https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst","ms":[],"ex":null}],"ha":{"al":0,"vl":"sha256-kTFKIqEYYC5XSV9vsMic8DpG/0cu+c0KPrglSt/AA0E="},"fv":"https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixexprs.tar.zst?rev=dd3cfcafd3168dacca0c76edcb40f60247041ade&lastModified=1796288735","ps":["nixpkgs-fix-m2","nixpkgs-fix-pyfilelock"]}
 }
 ,"p":{
 "nixpkgs-fix-m2":{"ur":"https://github.com/Gskartwii/nixpkgs/commit/d230b5d3ea1a18bd5a271b68a90316021818e875.patch","ha":{"al":0,"vl":"sha256-5dNKtpJgEilm6kvZdBBLwOy6QfBQfGr8/o5XTlg/JKw="},"fv":null,"sn":"nixpkgs-fix-m2-patch"}
+,"nixpkgs-fix-pyfilelock":{"ur":"https://github.com/NixOS/nixpkgs/commit/c42f09a343ccee488d9ddd3ca0575d0baafcf44b.patch","ha":{"al":0,"vl":"sha256-zxPcj8ALTx/X/61DlakylEDHS56smubdw81rL9ZHrWE="},"fv":null,"sn":"nixpkgs-fix-pyfilelock-patch"}
 }
 }
