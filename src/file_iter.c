@@ -168,6 +168,7 @@ static void tacc_file_iter_eat_line_comment(struct tacc_file_iter *iter) {
         tacc_file_iter_consume_ch(iter);
         ch = tacc_file_iter_peek_ch(iter);
     }
+    iter->is_ws = 1;
 }
 
 /* iter: borrow */
