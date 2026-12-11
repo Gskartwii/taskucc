@@ -293,9 +293,7 @@ void tacc_target_cg_adjust_top_for_return(struct tacc_cg_state *state,
 }
 
 void tacc_target_cg_prelude(struct tacc_compiler *compiler) {
-    /* When using GNU linker, avoid warning about executable stack. */
-    tacc_compile_output_directive(compiler,
-                                  "section .note.GNU-stack,\"\",@progbits");
+    TACC_UNUSED(compiler);
 }
 
 void tacc_target_cg_state_free(struct tacc_target_cg_state *state) {

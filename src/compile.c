@@ -798,7 +798,7 @@ static void tacc_compile_function_def(struct tacc_compiler *compiler,
     tacc_cg_compile_function(
         state, function_def->extra.func_def, function_type->extra.function);
 
-    tacc_compile_output_directive(compiler, "section .text, \"ax\", @progbits");
+    tacc_compile_output_directive(compiler, "text");
     func_name = tacc_compile_get_name(
         compiler,
         tacc_declarator_name(function_def->extra.func_def->func_declaration));
