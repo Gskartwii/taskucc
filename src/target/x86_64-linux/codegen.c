@@ -1697,8 +1697,53 @@ void tacc_target_cg_va_copy(struct tacc_cg_state *state) {
 
 void tacc_target_cg_va_arg(struct tacc_cg_state *state,
                            struct tacc_type *arg_type) {
-    TACC_UNUSED(state);
-    TACC_UNUSED(arg_type);
+    uint32_t va_list_reg;
+    uint32_t aux_reg;
+
+    va_list_reg = tacc_cg_ensure_top_is_single(state, REG_VOLATILE);
+    aux_reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE & ~va_list_reg);
+    if (tacc_type_is_integral(arg_type) || arg_type->kind == TYK_PTR) {
+        tacc_cg_pop(state);
+
+        /* implicitly zero-extends aux_reg */
+        tacc_cg_output(state,
+                       "\n\t movl (%s), %s",
+                       tacc_target_register_as_64(va_list_reg),
+                       tacc_target_register_as_32(aux_reg));
+        tacc_cg_output(
+            state, "\n\t cmpl $48, %s", tacc_target_register_as_32(aux_reg));
+        tacc_cg_output(state, "\n\t jae 1f");
+        tacc_cg_output(state,
+                       "\n\t addl $8, (%s)",
+                       tacc_target_register_as_64(va_list_reg));
+        tacc_cg_output(state,
+                       "\n\t movq 16(%s), %s",
+                       tacc_target_register_as_64(va_list_reg),
+                       tacc_target_register_as_64(va_list_reg));
+        tacc_cg_output(state,
+                       "\n\t movq (%s,%s), %s",
+                       tacc_target_register_as_64(va_list_reg),
+                       tacc_target_register_as_64(aux_reg),
+                       tacc_target_register_as_64(va_list_reg));
+        tacc_cg_output(state, "\n\t jmp 2f");
+
+        tacc_cg_output(state, "\n1:");
+        tacc_cg_output(state,
+                       "\n\t addl $8, 8(%s)",
+                       tacc_target_register_as_64(va_list_reg));
+        tacc_cg_output(state,
+                       "\n\t movq 8(%s), %s",
+                       tacc_target_register_as_64(va_list_reg),
+                       tacc_target_register_as_64(va_list_reg));
+        tacc_cg_output(state,
+                       "\n\t movq -8(%s), %s",
+                       tacc_target_register_as_64(va_list_reg),
+                       tacc_target_register_as_64(va_list_reg));
+
+        tacc_cg_output(state, "\n2:");
+        tacc_cg_push_reg(state, va_list_reg, arg_type);
+        return;
+    }
 
     tacc_assert(ASSERT_TODO, 0, "va_arg");
 }
