@@ -1,0 +1,293 @@
+#include "elf.h"
+#include "dynstring.h"
+#include "target/elf.h"
+
+MK_DYNARRAY_OVER(tacc_elf_section_list,
+                 tacc_elf_section_list_entry,
+                 struct tacc_elf_section *,
+                 tacc_elf_section_list_new,
+                 tacc_elf_section_list_init,
+                 tacc_elf_section_list_get,
+                 tacc_elf_section_list_push,
+                 tacc_elf_section_list_pop,
+                 tacc_elf_section_list_len,
+                 tacc_elf_section_free,
+                 tacc_elf_section_list_free)
+
+static void tacc_elf_output_16(struct tacc_buf *buf, uint16_t val) {
+    tacc_buf_w16(buf, val);
+}
+
+static void tacc_elf_output_32(struct tacc_buf *buf, uint32_t val) {
+    tacc_buf_w32(buf, val);
+}
+
+static void tacc_elf_output_64(struct tacc_buf *buf,
+                               uint32_t val_low,
+                               uint32_t val_high) {
+    tacc_buf_w64(buf, val_low, val_high);
+}
+
+static struct tacc_elf_section *tacc_elf_section_new(void) {
+    struct tacc_elf_section *section;
+
+    section = tacc_malloc(sizeof(struct tacc_elf_section));
+    section->section_index = 0;
+    section->section_name_index = 0;
+    section->file_offset = 0;
+    section->name = NULL;
+    section->alignment = 0;
+    section->content = tacc_buf_new();
+    section->relocation_section = NULL;
+    section->type = SHT_NULL;
+    section->flags = 0;
+    section->entity_size = 0;
+    section->link = 0;
+    section->info = 0;
+
+    return section;
+}
+
+struct tacc_elf_section *tacc_elf_new_section(struct tacc_elf *elf,
+                                              char *name) {
+    struct tacc_elf_section *section;
+
+    section = tacc_elf_section_new();
+    section->name = tacc_dynstring_new();
+    tacc_dynstring_concat(section->name, name);
+    section->section_index =
+        1 + (uint32_t) (tacc_elf_section_list_len(elf->sections));
+    tacc_elf_section_list_push(elf->sections, section);
+
+    return section;
+}
+
+struct tacc_elf *tacc_elf_new(void) {
+    struct tacc_elf *elf;
+
+    elf = tacc_malloc(sizeof(struct tacc_elf));
+    elf->data = NULL;
+    elf->shstrtab = NULL;
+    elf->text = NULL;
+    elf->strtab = NULL;
+    elf->symtab = NULL;
+    elf->sections = tacc_elf_section_list_new();
+
+    return elf;
+}
+
+void tacc_elf_init_sections(struct tacc_elf *elf) {
+    elf->data = tacc_elf_new_section(elf, ".data");
+    elf->data->type = SHT_PROGBITS;
+    elf->data->flags = SHF_WRITE | SHF_ALLOC;
+
+    elf->text = tacc_elf_new_section(elf, ".text");
+    elf->text->type = SHT_PROGBITS;
+    elf->data->flags = SHF_EXECINSTR | SHF_ALLOC;
+
+    elf->strtab = tacc_elf_new_section(elf, ".strtab");
+    elf->strtab->type = SHT_STRTAB;
+    elf->strtab->flags = SHF_STRINGS;
+    tacc_buf_w8(elf->strtab->content, 0);
+
+    elf->symtab = tacc_elf_new_section(elf, ".symtab");
+    elf->symtab->type = SHT_SYMTAB;
+
+    if (tacc_target_elf_is_32()) {
+        tacc_elf_output_32(elf->symtab->content, 0); /* st_name */
+        tacc_elf_output_32(elf->symtab->content, 0); /* st_value */
+        tacc_elf_output_32(elf->symtab->content, 0); /* st_size */
+        tacc_buf_w8(elf->symtab->content, 0);        /* st_info */
+        tacc_buf_w8(elf->symtab->content, 0);        /* st_other */
+        tacc_elf_output_16(elf->symtab->content, 0); /* st_shndx */
+    } else {
+        tacc_elf_output_32(elf->symtab->content, 0);          /* st_name */
+        tacc_buf_w8(elf->symtab->content, 0);                 /* st_info */
+        tacc_buf_w8(elf->symtab->content, 0);                 /* st_other */
+        tacc_elf_output_16(elf->symtab->content, 0);          /* st_shndx */
+        tacc_target_elf_output_addr(elf->symtab->content, 0); /* st_value */
+        tacc_elf_output_64(elf->symtab->content, 0, 0);       /* st_size */
+    }
+    elf->symtab->entity_size = (uint32_t) (tacc_buf_len(elf->symtab->content));
+    elf->symtab->link = elf->strtab->section_index;
+    elf->symtab->info = 1;
+}
+
+static struct tacc_buf *tacc_elf_output_hdr(struct tacc_elf *elf,
+                                            uint32_t shoff) {
+    size_t i;
+    uint32_t num_sections;
+    struct tacc_buf *buf;
+
+    buf = tacc_buf_new();
+
+    tacc_buf_w8(buf, 0x7f);
+    tacc_buf_w8(buf, 'E');
+    tacc_buf_w8(buf, 'L');
+    tacc_buf_w8(buf, 'F');
+
+    /* ELFCLASS */
+    if (tacc_target_elf_is_32()) {
+        tacc_buf_w8(buf, 1);
+    } else {
+        tacc_buf_w8(buf, 2);
+    }
+
+    tacc_buf_w8(buf, 1 /* ELFDATA2LSB */);
+    tacc_buf_w8(buf, 1 /* EV_CURRENT */);
+    tacc_buf_w8(buf, 3 /* ELFOSABI_GNU */);
+    tacc_buf_w8(buf, tacc_target_elf_abiversion());
+
+    /* padding */
+    for (i = 9; i < 16; i = i + 1) {
+        tacc_buf_w8(buf, 0);
+    }
+
+    tacc_elf_output_16(buf, 1 /* ET_REL */);              /* e_type */
+    tacc_elf_output_16(buf, tacc_target_elf_machine());   /* e_machine */
+    tacc_elf_output_32(buf, 1 /* EV_CURRENT */);          /* e_version */
+    tacc_target_elf_output_addr(buf, 0);                  /* e_entry */
+    tacc_target_elf_output_off(buf, 0);                   /* e_phoff */
+    tacc_target_elf_output_off(buf, shoff);               /* e_shoff */
+    tacc_elf_output_32(buf, tacc_target_elf_flags());     /* e_flags */
+    tacc_elf_output_16(buf, tacc_target_elf_ehsize());    /* e_ehsize */
+    tacc_elf_output_16(buf, 0);                           /* e_phentsize */
+    tacc_elf_output_16(buf, 0);                           /* e_phnum */
+    tacc_elf_output_16(buf, tacc_target_elf_shentsize()); /* e_shentsize */
+
+    /* +1 for NULL section */
+    num_sections = (uint32_t) (tacc_elf_section_list_len(elf->sections)) + 1;
+    if (num_sections >= 0xFF00) {
+        tacc_elf_output_16(buf, 0); /* e_shnum */
+    } else {
+        tacc_elf_output_16(buf, (uint16_t) num_sections); /* e_shnum */
+    }
+    if (elf->shstrtab->section_index >= 0xFF00) {
+        tacc_elf_output_16(buf, 0xFFFF);
+    } else {
+        tacc_elf_output_16(
+            buf, (uint16_t) (elf->shstrtab->section_index)); /* e_shstrndx */
+    }
+
+    return buf;
+}
+
+void tacc_elf_serialize(struct tacc_elf *elf, FILE *out) {
+    struct tacc_buf *buf;
+    struct tacc_buf *header;
+    struct tacc_elf_section_list_entry *section_entry;
+    size_t i;
+    uint32_t header_len;
+
+    header_len = tacc_target_elf_ehsize();
+    buf = tacc_buf_new();
+    elf->shstrtab = tacc_elf_new_section(elf, ".shstrtab");
+    elf->shstrtab->type = SHT_STRTAB;
+    elf->shstrtab->flags = SHF_STRINGS;
+    tacc_buf_w8(elf->shstrtab->content, 0);
+    for (i = 0; i < tacc_elf_section_list_len(elf->sections); i = i + 1) {
+        section_entry = tacc_elf_section_list_get(elf->sections, i);
+        section_entry->content->file_offset =
+            header_len + (uint32_t) (tacc_buf_len(buf));
+
+        /*
+         * Append to shstrtab first. This section might be shstrtab itself, so
+         * do this before appending the content to the output buf.
+         */
+        section_entry->content->section_name_index =
+            (uint32_t) (tacc_buf_len(elf->shstrtab->content));
+        tacc_buf_push_str(elf->shstrtab->content,
+                          tacc_dynstring_as_str(section_entry->content->name));
+
+        if (section_entry->content->type != SHT_NOBITS) {
+            tacc_buf_append(buf, section_entry->content->content);
+        }
+    }
+
+    header =
+        tacc_elf_output_hdr(elf, header_len + (uint32_t) (tacc_buf_len(buf)));
+    fwrite(header->buf, sizeof(char), header->len, out);
+    fwrite(buf->buf, sizeof(char), buf->len, out);
+    tacc_buf_free(header);
+    header = NULL;
+    tacc_buf_free(buf);
+    buf = NULL;
+
+    /* write NULL section entity first... */
+    buf = tacc_buf_new();
+    tacc_elf_output_32(buf, 0 /* sh_name */);
+    tacc_elf_output_32(buf, 0 /* sh_type */);
+    tacc_elf_output_32(buf, 0 /* sh_flags */);
+    if (!tacc_target_elf_is_32()) {
+        tacc_elf_output_32(buf, 0 /* sh_flags continued */);
+    }
+    tacc_target_elf_output_addr(buf, 0 /* sh_addr */);
+    tacc_target_elf_output_off(buf, 0 /* sh_offset */);
+    if (tacc_elf_section_list_len(elf->sections) >= 0xFF00) {
+        tacc_elf_output_32(buf,
+                           (uint32_t) (tacc_elf_section_list_len(
+                               elf->sections)) /* sh_size */);
+    } else {
+        tacc_elf_output_32(buf, 0 /* sh_size */);
+    }
+    if (!tacc_target_elf_is_32()) {
+        tacc_elf_output_32(buf, 0 /* sh_size continued */);
+    }
+    if (elf->shstrtab->section_index >= 0xFF00) {
+        tacc_elf_output_32(buf, elf->shstrtab->section_index /* sh_link */);
+    } else {
+        tacc_elf_output_32(buf, 0 /* sh_link */);
+    }
+    tacc_elf_output_32(buf, 0 /* sh_info */);
+    tacc_elf_output_32(buf, 0 /* sh_addralign */);
+    if (!tacc_target_elf_is_32()) {
+        tacc_elf_output_32(buf, 0 /* sh_addralign continued */);
+    }
+    tacc_elf_output_32(buf, 0 /* sh_entsize */);
+    if (!tacc_target_elf_is_32()) {
+        tacc_elf_output_32(buf, 0 /* sh_entsize continued */);
+    }
+
+    /* then write the rest of the shents */
+    for (i = 0; i < tacc_elf_section_list_len(elf->sections); i = i + 1) {
+        section_entry = tacc_elf_section_list_get(elf->sections, i);
+        tacc_elf_output_32(buf, section_entry->content->section_name_index);
+        tacc_elf_output_32(buf, section_entry->content->type);
+        tacc_elf_output_32(buf, section_entry->content->flags);
+        if (!tacc_target_elf_is_32()) {
+            tacc_elf_output_32(buf, 0 /* sh_flags continued */);
+        }
+        /* output addr 0 for now */
+        tacc_target_elf_output_addr(buf, 0 /* sh_addr */);
+        tacc_target_elf_output_off(buf, section_entry->content->file_offset);
+        tacc_elf_output_32(
+            buf, (uint32_t) (tacc_buf_len(section_entry->content->content)));
+        if (!tacc_target_elf_is_32()) {
+            tacc_elf_output_32(buf, 0 /* sh_size continued */);
+        }
+        tacc_elf_output_32(buf, section_entry->content->link);
+        tacc_elf_output_32(buf, section_entry->content->info);
+        tacc_elf_output_32(buf, section_entry->content->alignment);
+        if (!tacc_target_elf_is_32()) {
+            tacc_elf_output_32(buf, 0 /* sh_addralign continued */);
+        }
+        tacc_elf_output_32(buf, section_entry->content->entity_size);
+        if (!tacc_target_elf_is_32()) {
+            tacc_elf_output_32(buf, 0 /* sh_entsize continued */);
+        }
+    }
+    fwrite(buf->buf, sizeof(char), buf->len, out);
+    tacc_buf_free(buf);
+}
+
+void tacc_elf_free(struct tacc_elf *elf) {
+    tacc_elf_section_list_free(elf->sections);
+    tacc_free(elf->sections);
+    tacc_free(elf);
+}
+
+void tacc_elf_section_free(struct tacc_elf_section *section) {
+    tacc_buf_free(section->content);
+    tacc_dynstring_free(section->name);
+    tacc_free(section);
+}

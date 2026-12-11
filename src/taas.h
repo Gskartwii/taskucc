@@ -135,7 +135,8 @@ struct tacc_asm_statement {
 };
 
 struct tacc_asm_state {
-    FILE *out_file;
+    struct tacc_elf *elf;
+    struct tacc_elf_section *current_section;
     struct tacc_asm_matcher *matcher;
 };
 

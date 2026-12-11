@@ -1,6 +1,7 @@
 #include "taas.h"
 #include "3rdparty/intscan.h"
 #include "dynstring.h"
+#include "elf.h"
 #include "file_iter.h"
 #include "soft_u64.h"
 #include "target/asm.h"
@@ -245,8 +246,10 @@ static struct tacc_asm_state *tacc_asm_state_new(void) {
     struct tacc_asm_state *state;
 
     state = tacc_malloc(sizeof(struct tacc_asm_state));
-    state->out_file = NULL;
+    state->elf = tacc_elf_new();
     state->matcher = tacc_asm_matcher_new();
+    tacc_elf_init_sections(state->elf);
+    state->current_section = state->elf->text;
 
     return state;
 }
@@ -730,15 +733,13 @@ static void tacc_asm_matcher_free(struct tacc_asm_matcher *matcher) {
 
 static void tacc_asm_state_free(struct tacc_asm_state *state) {
     tacc_asm_matcher_free(state->matcher);
+    state->current_section = NULL;
+    tacc_elf_free(state->elf);
     tacc_free(state);
 }
 
 void tacc_asm_out8(struct tacc_asm_state *state, uint8_t data) {
-    if ((data & 0xf) == data) {
-        fprintf(state->out_file, "0%x ", data);
-    } else {
-        fprintf(state->out_file, "%x ", data);
-    }
+    tacc_buf_w8(state->current_section->content, data);
 }
 
 void taas_assemble(struct tacc_file *in_file, FILE *out_file) {
@@ -759,7 +760,6 @@ void taas_assemble(struct tacc_file *in_file, FILE *out_file) {
 
     state = tacc_asm_state_new();
     tacc_target_asm_init_matchers(state->matcher);
-    state->out_file = out_file;
 
     while (1) {
         if (tacc_file_iter_is_eof(iter)) {
@@ -796,6 +796,8 @@ void taas_assemble(struct tacc_file *in_file, FILE *out_file) {
             /* only labels, or perhaps an empty line */
         }
     }
+
+    tacc_elf_serialize(state->elf, out_file);
 
     tacc_free(target);
     tacc_file_iter_free(iter);

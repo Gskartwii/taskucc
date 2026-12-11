@@ -272,6 +272,7 @@ int main(int argc, char **argv) {
     enum tacc_input_language lang;
     FILE *out_file;
     char *name_end;
+    char *output_mode;
 
     init_io();
 
@@ -287,13 +288,6 @@ int main(int argc, char **argv) {
     }
 
     target = tacc_target_new();
-    if (options.output_filename != NULL) {
-        out_file = fopen(tacc_dynstring_as_str(options.output_filename), "w");
-    } else if (options.preprocess || options.dump_ast) {
-        out_file = stdout;
-    } else {
-        tacc_assert(ASSERT_TODO, 0, "automatically derive output filename");
-    }
     if (!options.preprocess && !options.dump_ast) {
         tacc_assert(
             ASSERT_TODO, options.single_object, "no linker yet; use -c");
@@ -332,6 +326,20 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (options.output_assembly || options.preprocess || options.dump_ast) {
+        output_mode = "w";
+    } else {
+        output_mode = "wb";
+    }
+    if (options.output_filename != NULL) {
+        out_file =
+            fopen(tacc_dynstring_as_str(options.output_filename), output_mode);
+    } else if (options.preprocess || options.dump_ast) {
+        out_file = stdout;
+    } else {
+        tacc_assert(ASSERT_TODO, 0, "automatically derive output filename");
+    }
+
     tacc_assert(ASSERT_TODO, lang != INPUTLANG_ASMPP, "assembly with CPP");
     input_file = tacc_open(options.filename);
 
@@ -359,6 +367,9 @@ int main(int argc, char **argv) {
             if (options.dump_ast) {
                 tacc_dump_ast(ast);
             } else {
+                tacc_assert(ASSERT_DIAG,
+                            options.output_assembly,
+                            "unsupported output format for now");
                 tacc_compile_ast(
                     registry->interned_strings, target, ast, out_file);
             }

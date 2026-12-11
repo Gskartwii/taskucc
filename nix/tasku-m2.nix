@@ -70,6 +70,7 @@
     "dynarray.h"
     "dynhash.h"
     "dynstring.h"
+    "dynbuf.h"
     "cmdline.h"
     "string_list.h"
     "tasku_file.h"
@@ -85,6 +86,7 @@
     "target/call_itf.h"
     "target/codegen.h"
     "target/pp.h"
+    "target/elf.h"
     "target/asm.h"
     "call_itf.h"
     "predef_func.h"
@@ -100,6 +102,7 @@
     "compile.h"
     "testdata/floatscan_in.inc"
     "testdata/floatscan_out.inc"
+    "elf.h"
     "taas.h"
     "test.h"
   ];
