@@ -155,16 +155,16 @@ in
 
           if ! cmp --silent "$STAGE2" "$STAGE2A"; then
             ok=false
-            echo "$STAGE2 != $STAGE2A"
+            echo "$STAGE2 (stage2-gcc) != $STAGE2A (stage2-m2)"
           fi
           if ! cmp --silent "$STAGE2" "$STAGE3"; then
             ok=false
-            echo "$STAGE2 != $STAGE3"
+            echo "$STAGE2 (stage2-gcc) != $STAGE3 (stage3)"
           fi
 
           if ! "$ok"; then
             echo "FAIL"
-            eit 1
+            exit 1
           fi
           echo "PASS"
           touch "$out"
