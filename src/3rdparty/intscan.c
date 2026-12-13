@@ -242,6 +242,11 @@ static int shgetc(struct tacc_file_iter *file) {
 static unsigned char intscan_val(int c) {
     const unsigned char *val;
 
+    if ((c >> 31) != 0) {
+        /* EOF */
+        return 0xFF;
+    }
+
     val = table + 1;
     val = val + c;
 
