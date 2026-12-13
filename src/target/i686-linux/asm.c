@@ -13,7 +13,7 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
 
 tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
                                      struct tacc_asm_match_action *action,
-                                     struct tacc_asm_file_iter *iter,
+                                     struct tacc_file_iter *iter,
                                      struct tacc_asm_state *state) {
     TACC_UNUSED(stmt);
     TACC_UNUSED(action);
@@ -43,4 +43,10 @@ void tacc_target_asm_match_action_free(
     TACC_UNUSED(action);
 
     tacc_assert(ASSERT_TODO, 0, "asm match action free");
+}
+
+void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
+    TACC_UNUSED(matcher);
+
+    tacc_assert(ASSERT_TODO, 0, "asm init matchers");
 }
