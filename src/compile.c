@@ -297,9 +297,9 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
     }
     tacc_compile_output_directive(
         compiler, "type %s, %%object", tacc_dynstring_as_str(name));
-    tacc_compile_output(compiler, "\n%s:", tacc_dynstring_as_str(name));
     tacc_compile_output_directive(
         compiler, "p2align %d", (int) tacc_type_alignment_p2(for_type));
+    tacc_compile_output(compiler, "\n%s:", tacc_dynstring_as_str(name));
     for (i = 0; i < obj_size; TACC_UNUSED(0)) {
         obj_location = obj_buf + i;
         symbol_location = (uint16_t *) (((char *) symbol_mask) + i * 2);
