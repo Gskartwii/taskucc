@@ -1700,6 +1700,10 @@ void tacc_target_cg_va_arg(struct tacc_cg_state *state,
     uint32_t va_list_reg;
     uint32_t aux_reg;
 
+    /* current top is `struct va_list_ty **` */
+    tacc_cg_deref(state);
+    /* current top is `struct va_list_ty *` */
+
     va_list_reg = tacc_cg_ensure_top_is_single(state, REG_VOLATILE);
     aux_reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE & ~va_list_reg);
     if (tacc_type_is_integral(arg_type) || arg_type->kind == TYK_PTR) {

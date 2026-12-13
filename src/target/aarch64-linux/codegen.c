@@ -1701,8 +1701,72 @@ void tacc_target_cg_va_copy(struct tacc_cg_state *state) {
 
 void tacc_target_cg_va_arg(struct tacc_cg_state *state,
                            struct tacc_type *arg_type) {
-    TACC_UNUSED(state);
-    TACC_UNUSED(arg_type);
+    uint32_t va_reg;
+    uint32_t tmp_reg;
 
-    tacc_assert(ASSERT_TODO, 0, "va_arg");
+    tacc_assert(ASSERT_TODO,
+                tacc_type_is_integral(arg_type) || arg_type->kind == TYK_PTR,
+                "non-integral va_arg");
+
+    /* current top is `struct va_list_ty **` */
+    tacc_cg_deref(state);
+    /* current top is `struct va_list_ty *` */
+
+    va_reg = tacc_cg_ensure_top_is_single(state, REG_VOLATILE);
+    tmp_reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE & ~va_reg);
+    tacc_cg_pop(state);
+
+    tacc_cg_output(state,
+                   "\n\t ldr %s, [%s, #24]",
+                   tacc_target_register_as_32(tmp_reg),
+                   tacc_target_register_as_64(va_reg));
+    tacc_cg_output(
+        state, "\n\t cmp %s, #0", tacc_target_register_as_32(tmp_reg));
+    tacc_cg_output(state, "\n\t b.hs 1f");
+    tacc_cg_output(state,
+                   "\n\t add %s, %s, #8",
+                   tacc_target_register_as_32(tmp_reg),
+                   tacc_target_register_as_32(tmp_reg));
+    tacc_cg_output(state,
+                   "\n\t str %s, [%s, #24]",
+                   tacc_target_register_as_32(tmp_reg),
+                   tacc_target_register_as_64(va_reg));
+    tacc_cg_output(state,
+                   "\n\t ldr %s, [%s, #8]",
+                   tacc_target_register_as_64(va_reg),
+                   tacc_target_register_as_64(va_reg));
+    tacc_cg_output(state,
+                   "\n\t add %s, %s, %s",
+                   tacc_target_register_as_64(va_reg),
+                   tacc_target_register_as_64(va_reg),
+                   tacc_target_register_as_64(tmp_reg));
+    tacc_cg_output(state,
+                   "\n\t ldr %s, [%s, #-8]", /* offset -8 because tmp_reg still
+                                                holds the incremented offset */
+                   tacc_target_register_as_64(va_reg),
+                   tacc_target_register_as_64(va_reg));
+    tacc_cg_output(state, "\n\t b 2f");
+
+    tacc_cg_output(state, "\n1:");
+    tacc_cg_output(state,
+                   "\n\t ldr %s, [%s]",
+                   tacc_target_register_as_64(tmp_reg),
+                   tacc_target_register_as_64(va_reg));
+    tacc_cg_output(state,
+                   "\n\t add %s, %s, #8",
+                   tacc_target_register_as_64(tmp_reg),
+                   tacc_target_register_as_64(tmp_reg));
+    tacc_cg_output(state,
+                   "\n\t str %s, [%s]",
+                   tacc_target_register_as_64(tmp_reg),
+                   tacc_target_register_as_64(va_reg));
+    tacc_cg_output(state,
+                   "\n\t ldr %s, [%s, #-8]", /* offset -8 because tmp_reg still
+                                                holds the incremented offset */
+                   tacc_target_register_as_64(va_reg),
+                   tacc_target_register_as_64(tmp_reg));
+
+    tacc_cg_output(state, "\n2:");
+
+    tacc_cg_push_reg(state, va_reg, arg_type);
 }

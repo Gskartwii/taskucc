@@ -1574,8 +1574,31 @@ void tacc_target_cg_va_copy(struct tacc_cg_state *state) {
 
 void tacc_target_cg_va_arg(struct tacc_cg_state *state,
                            struct tacc_type *arg_type) {
-    TACC_UNUSED(state);
-    TACC_UNUSED(arg_type);
+    uint32_t va_reg;
+    uint32_t tmp_reg;
 
-    tacc_assert(ASSERT_TODO, 0, "va_arg");
+    tacc_assert(ASSERT_TODO,
+                tacc_type_is_integral(arg_type) || arg_type->kind == TYK_PTR,
+                "non-integral va_arg");
+    tacc_assert(ASSERT_TODO,
+                arg_type->kind != TYK_ULONGLONG &&
+                    arg_type->kind != TYK_SLONGLONG,
+                "large integer va_arg");
+
+    va_reg = tacc_cg_ensure_top_is_single(state, REG_ANY);
+    tmp_reg = tacc_target_cg_alloc_reg(state, REG_ANY & ~va_reg);
+    tacc_cg_pop(state);
+
+    tacc_cg_output(state,
+                   "\n\t movl (%s), %s",
+                   tacc_target_register_as_32(va_reg),
+                   tacc_target_register_as_32(tmp_reg));
+    tacc_cg_output(
+        state, "\n\t addl $4, (%s)", tacc_target_register_as_32(va_reg));
+
+    tacc_cg_output(state,
+                   "\n\t movl (%s), %s",
+                   tacc_target_register_as_32(tmp_reg),
+                   tacc_target_register_as_32(tmp_reg));
+    tacc_cg_push_reg(state, tmp_reg, arg_type);
 }

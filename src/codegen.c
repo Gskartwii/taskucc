@@ -135,7 +135,7 @@ struct tacc_local_var *tacc_cg_resolve_local(struct tacc_cg_state *state,
     return entry->content;
 }
 
-static void tacc_cg_deref(struct tacc_cg_state *state) {
+void tacc_cg_deref(struct tacc_cg_state *state) {
     struct tacc_slot *slot;
     struct tacc_type *pointed_ty;
 
@@ -1088,7 +1088,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         tacc_cg_push_void(state);
         break;
     case EX_BUILTIN_VA_ARG:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_lval(state, expr->op1);
         tacc_target_cg_va_arg(
             state,
             tacc_type_adjust_from_declarator(
