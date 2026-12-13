@@ -459,9 +459,9 @@ tacc_bool tacc_u64_is_zero(struct tacc_u64 *val) {
 
 void tacc_u64_sext(struct tacc_u64 *dst, struct tacc_u64 *src, int to_width) {
     tacc_u64_lsh_n(dst, src, 64 - to_width);
-    tacc_u64_arsh_n(dst, dst, to_width);
+    tacc_u64_arsh_n(dst, dst, 64 - to_width);
 }
 void tacc_u64_zext(struct tacc_u64 *dst, struct tacc_u64 *src, int to_width) {
     tacc_u64_lsh_n(dst, src, 64 - to_width);
-    tacc_u64_rsh_n(dst, dst, to_width);
+    tacc_u64_rsh_n(dst, dst, 64 - to_width);
 }
