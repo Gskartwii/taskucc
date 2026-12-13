@@ -1,6 +1,7 @@
 #include "compile.h"
 #include "codegen.h"
 #include "decl.h"
+#include "dynarray.h"
 #include "dynstring.h"
 #include "expr.h"
 #include "global_object.h"
@@ -63,6 +64,9 @@ static void tacc_compile_add_global_object(struct tacc_compiler *compiler,
     tacc_global_object_map_insert(compiler->global_objects, obj);
 }
 
+#ifndef __M2__
+__attribute__((format(printf, 2, 3)))
+#endif
 void tacc_compile_output_directive(struct tacc_compiler *compiler,
                                    char *directive_fmt,
                                    ...) {
@@ -76,6 +80,9 @@ void tacc_compile_output_directive(struct tacc_compiler *compiler,
     va_end(va);
 }
 
+#ifndef __M2__
+__attribute__((format(printf, 2, 3)))
+#endif
 void tacc_compile_output(struct tacc_compiler *compiler, char *fmt, ...) {
     va_list va;
 
@@ -116,7 +123,7 @@ struct tacc_val *tacc_compile_const_eval(struct tacc_compiler *compiler,
 
 static void tacc_compile_serialize_int(char *buf,
                                        struct tacc_type *as_type,
-                                       struct tacc_val *val) {
+                                       struct tacc_u64 *integer) {
     char *pos;
     size_t length;
     size_t i;
@@ -124,10 +131,80 @@ static void tacc_compile_serialize_int(char *buf,
 
     length = tacc_type_size(as_type);
     for (i = 0; i < length; i = i + 1) {
-        tacc_u64_rsh_n(&aux, val->value.int_value, (int) (8 * i));
+        tacc_u64_rsh_n(&aux, integer, (int) (8 * i));
         pos = buf + i;
         *pos = (char) (aux.low & 0xFF);
     }
+}
+
+struct tacc_compile_sym_ref {
+    struct tacc_string *name;
+    int32_t delta;
+};
+
+DECL_DYNARRAY_OVER(tacc_ptr_val_list,
+                   tacc_ptr_val_list_entry,
+                   struct tacc_ptr_val *,
+                   tacc_ptr_val_list_new,
+                   tacc_ptr_val_list_init,
+                   tacc_ptr_val_list_get,
+                   tacc_ptr_val_list_push,
+                   tacc_ptr_val_list_pop,
+                   tacc_ptr_val_list_len,
+                   tacc_ptr_val_list_free)
+MK_DYNARRAY_OVER(tacc_ptr_val_list,
+                 tacc_ptr_val_list_entry,
+                 struct tacc_ptr_val *,
+                 tacc_ptr_val_list_new,
+                 tacc_ptr_val_list_init,
+                 tacc_ptr_val_list_get,
+                 tacc_ptr_val_list_push,
+                 tacc_ptr_val_list_pop,
+                 tacc_ptr_val_list_len,
+                 tacc_ptr_val_free,
+                 tacc_ptr_val_list_free)
+
+int tacc_compile_emit_string_lit(struct tacc_compiler *compiler,
+                                 struct tacc_string *string) {
+    int index;
+    size_t i;
+
+    index = compiler->local_obj_index;
+    compiler->local_obj_index = index + 1;
+
+    tacc_compile_output_directive(compiler, "data");
+    tacc_compile_output(compiler, "\n.Lstring_%d:", index);
+
+    for (i = 0; i < tacc_dynstring_len(string); i = i + 1) {
+        tacc_compile_output_directive(
+            compiler, "byte 0x%x", (unsigned) tacc_dynstring_at(string, i));
+    }
+    tacc_compile_output_directive(compiler, "byte 0");
+    tacc_compile_output(compiler, "\n");
+
+    return index;
+}
+
+static void tacc_compile_serialize_ptr(struct tacc_compiler *compiler,
+                                       uint16_t *symbol_location,
+                                       struct tacc_ptr_val_list *vals,
+                                       struct tacc_ptr_val *val) {
+    int string_lit_id;
+    size_t vals_len;
+
+    if (val->is_string_literal) {
+        string_lit_id = tacc_compile_emit_string_lit(compiler, val->str);
+        val->is_string_literal = 0;
+        tacc_dynstring_reset(val->str);
+        tacc_dynstring_printf(val->str, ".Lstring_%d", string_lit_id);
+    }
+
+    vals_len = tacc_ptr_val_list_len(vals);
+    tacc_assert(
+        ASSERT_ICE, vals_len < 0xFFFF, "too many pointers in one initializer");
+
+    *symbol_location = (uint16_t) (vals_len + 1);
+    tacc_ptr_val_list_push(vals, val);
 }
 
 static void tacc_compile_data(struct tacc_compiler *compiler,
@@ -139,10 +216,16 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
     struct tacc_init_command_list *cmd_list;
     struct tacc_init_command_list_entry *entry;
     struct tacc_val *val;
+    struct tacc_ptr_val_list *symbol_refs;
+    struct tacc_ptr_val_list_entry *symbol_ref;
+    struct tacc_u64 aux_u64;
     size_t obj_size;
     size_t i;
     char *obj_buf;
+    uint16_t *symbol_mask;
     char *obj_location;
+    uint16_t *symbol_location;
+    tacc_bool is_integral;
 
     ctx.basic_types = compiler->basic_types;
     ctx.global_objects = compiler->global_objects;
@@ -152,7 +235,8 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
     cmd_list = tacc_init_evaluate_initializer(initializer, for_type, &ctx);
     obj_size = tacc_type_size(for_type);
     obj_buf = tacc_malloc(obj_size);
-    memset(obj_buf, 0, obj_size);
+    symbol_refs = tacc_ptr_val_list_new();
+    symbol_mask = tacc_malloc(2 * obj_size);
 
     /*
      * TODO: we take sizeof() at eval time; this means types defined therein
@@ -161,15 +245,46 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
     for (i = 0; i < tacc_init_command_list_len(cmd_list); i = i + 1) {
         entry = tacc_init_command_list_get(cmd_list, i);
         obj_location = obj_buf + entry->content->offset;
+        symbol_location =
+            (uint16_t *) (((char *) symbol_mask) + entry->content->offset * 2);
+        memset(symbol_location, 0, tacc_type_size(entry->content->as_type) * 2);
+
+        if (entry->content->kind == INITCMD_CLEAR) {
+            /* request to zero out region */
+            memset(obj_location, 0, tacc_type_size(entry->content->as_type));
+            continue;
+        }
+        if (entry->content->kind == INITCMD_INT) {
+            tacc_u64_from_i32(&aux_u64, entry->content->stored.stored_int);
+            tacc_compile_serialize_int(
+                obj_location, entry->content->as_type, &aux_u64);
+            continue;
+        }
+
+        is_integral = tacc_type_is_integral(entry->content->as_type);
         tacc_assert(ASSERT_TODO,
-                    tacc_type_is_integral(entry->content->as_type),
-                    "non-integral static initializers");
-        val = tacc_expr_const_eval(entry->content->stored_expr, &ctx);
+                    is_integral || entry->content->as_type->kind == TYK_PTR,
+                    "non-integral/pointer static initializers");
+
+        val = tacc_expr_const_eval(entry->content->stored.stored_expr, &ctx);
         tacc_assert(
             ASSERT_DIAG, val != NULL, "non-constant static initializer");
-        tacc_compile_serialize_int(obj_location, entry->content->as_type, val);
+
+        if (is_integral) {
+            tacc_val_convert(val, entry->content->as_type);
+            tacc_compile_serialize_int(
+                obj_location, entry->content->as_type, val->value.int_value);
+        } else {
+            tacc_val_convert(val, entry->content->as_type);
+            tacc_compile_serialize_ptr(
+                compiler, symbol_location, symbol_refs, val->value.ptr_value);
+            /* serialize_ptr takes ownership of ptr_value */
+            val->value.ptr_value = NULL;
+        }
+
         tacc_val_free(val);
         val = NULL;
+        continue;
     }
     tacc_init_command_list_free(cmd_list);
     tacc_free(cmd_list);
@@ -184,13 +299,33 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
         compiler, "type %s, %%object", tacc_dynstring_as_str(name));
     tacc_compile_output(compiler, "\n%s:", tacc_dynstring_as_str(name));
     tacc_compile_output_directive(
-        compiler, "p2align %d", tacc_type_alignment_p2(for_type));
-    for (i = 0; i < obj_size; i = i + 1) {
+        compiler, "p2align %d", (int) tacc_type_alignment_p2(for_type));
+    for (i = 0; i < obj_size; TACC_UNUSED(0)) {
         obj_location = obj_buf + i;
-        tacc_compile_output_directive(
-            compiler, "byte 0x%x", (uint32_t) ((*obj_location) & 0xFF));
+        symbol_location = (uint16_t *) (((char *) symbol_mask) + i * 2);
+        if (*symbol_location != 0) {
+            symbol_ref = tacc_ptr_val_list_get(
+                symbol_refs, (size_t) ((*symbol_location) - 1));
+            tacc_assert(ASSERT_TODO,
+                        symbol_ref->content->offset->high == 0,
+                        "large/negative offset in ptr initializer");
+            tacc_compile_output_directive(
+                compiler,
+                "%dbyte %s+%x",
+                (int) (compiler->target->pointer_ty->bit_width / 8),
+                tacc_dynstring_as_str(symbol_ref->content->str),
+                symbol_ref->content->offset->low);
+            i = i + (compiler->target->pointer_ty->bit_width / 8);
+        } else {
+            tacc_compile_output_directive(
+                compiler, "byte 0x%x", (uint32_t) ((*obj_location) & 0xFF));
+            i = i + 1;
+        }
     }
     tacc_free(obj_buf);
+    tacc_free(symbol_mask);
+    tacc_ptr_val_list_free(symbol_refs);
+    tacc_free(symbol_refs);
     obj_buf = NULL;
 }
 
@@ -1176,27 +1311,6 @@ int tacc_compile_emit_local_float(struct tacc_compiler *compiler,
     return index;
 }
 
-int tacc_compile_emit_string_lit(struct tacc_compiler *compiler,
-                                 struct tacc_string *string) {
-    int index;
-    size_t i;
-
-    index = compiler->local_obj_index;
-    compiler->local_obj_index = index + 1;
-
-    tacc_compile_output_directive(compiler, "data");
-    tacc_compile_output(compiler, "\n.Lstring_%d:", index);
-
-    for (i = 0; i < tacc_dynstring_len(string); i = i + 1) {
-        tacc_compile_output_directive(
-            compiler, "byte 0x%x", (unsigned) tacc_dynstring_at(string, i));
-    }
-    tacc_compile_output_directive(compiler, "byte 0");
-    tacc_compile_output(compiler, "\n");
-
-    return index;
-}
-
 struct tacc_type *tacc_get_ptrdiff_type(struct tacc_compiler *compiler) {
     if (compiler->target->pointer_ty->bit_width == 32) {
         return tacc_get_basic_type(compiler->basic_types, TYK_SINT);
@@ -1238,12 +1352,13 @@ void tacc_compile_coda(struct tacc_compiler *compiler) {
         ty = entry->content->extra.obj_type;
         tacc_compile_output_directive(compiler, "data");
         tacc_compile_output_directive(
-            compiler, "p2align %d", tacc_type_alignment_p2(ty));
+            compiler, "p2align %d", (int) tacc_type_alignment_p2(ty));
         tacc_compile_output(compiler,
                             "\n%s:",
                             tacc_dynstring_as_str(tacc_compile_get_name(
                                 compiler, entry->content->name_ref)));
-        tacc_compile_output_directive(compiler, "zero %d", tacc_type_size(ty));
+        tacc_compile_output_directive(
+            compiler, "zero %d", (int) tacc_type_size(ty));
     }
     tacc_compile_output(compiler, "\n");
 }

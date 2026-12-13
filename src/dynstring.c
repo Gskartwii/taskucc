@@ -199,3 +199,10 @@ void tacc_dynstring_vprintf(tacc_string_p string, char *fmt, va_list arg) {
     end = string->string + string->len;
     *end = 0;
 }
+
+void tacc_dynstring_printf(tacc_string_p string, char *fmt, ...) {
+    va_list va;
+    va_start(va, fmt);
+    tacc_dynstring_vprintf(string, fmt, va);
+    va_end(va);
+}

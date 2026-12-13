@@ -7,7 +7,8 @@
 #include "type.h"
 
 struct tacc_ptr_val {
-    struct tacc_string *base_name;
+    tacc_bool is_string_literal;
+    struct tacc_string *str;
     struct tacc_u64 *offset;
 };
 
@@ -17,6 +18,7 @@ struct tacc_val {
     union {
         struct tacc_u64 *int_value;
         struct tacc_ptr_val *ptr_value;
+        struct tacc_string *string_literal;
     } value;
 };
 
@@ -28,6 +30,7 @@ struct tacc_eval_context {
 
 struct tacc_val *tacc_val_new(void);
 struct tacc_ptr_val *tacc_ptr_val_new(void);
+void tacc_ptr_val_free(struct tacc_ptr_val *);
 struct tacc_val *tacc_val_clone(struct tacc_val *val);
 void tacc_val_free(struct tacc_val *val);
 tacc_bool tacc_val_is_integral(struct tacc_val *val);

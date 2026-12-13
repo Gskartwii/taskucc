@@ -1,5 +1,7 @@
 #include "type.h"
 #include "dynarray.h"
+#include "soft_u64.h"
+#include <string.h>
 
 MK_DYNARRAY_OVER(tacc_type_list,
                  tacc_type_list_entry,
@@ -24,6 +26,11 @@ MK_DYNARRAY_OVER(tacc_field_list,
                  tacc_field_list_len,
                  tacc_field_free,
                  tacc_field_list_free)
+
+tacc_bool tacc_type_is_character(struct tacc_type *type) {
+    return type->kind == TYK_CHAR || type->kind == TYK_UCHAR ||
+           type->kind == TYK_SCHAR;
+}
 
 tacc_bool tacc_type_is_signed(struct tacc_type *type) {
     if (!tacc_type_is_integral(type)) {
@@ -515,6 +522,22 @@ struct tacc_type *tacc_type_to_pointer(struct tacc_ptr_type *repr,
         ty->derived_ptr->extra.pointer.repr = repr;
         ty = ty->derived_ptr;
     }
+
+    return ty;
+}
+
+struct tacc_type *tacc_type_to_array(struct tacc_type *base_type,
+                                     uint32_t length) {
+    struct tacc_type *ty;
+
+    ty = tacc_type_new();
+    ty->kind = TYK_ARRAY;
+    ty->extra.array = tacc_array_type_new();
+    ty->extra.array->element_type = base_type;
+    ty->extra.array->dimension = tacc_u64_new();
+    tacc_u64_from_u32(ty->extra.array->dimension, length);
+
+    tacc_type_list_push(base_type->derived_array_types, ty);
 
     return ty;
 }

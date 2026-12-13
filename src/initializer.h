@@ -5,8 +5,18 @@
 #include "dynarray.h"
 #include "machine.h"
 
+enum tacc_init_command_kind {
+    INITCMD_CLEAR,
+    INITCMD_EXPR,
+    INITCMD_INT,
+};
+
 struct tacc_init_command {
-    struct tacc_expr *stored_expr;
+    enum tacc_init_command_kind kind;
+    union {
+        struct tacc_expr *stored_expr;
+        int stored_int;
+    } stored;
     struct tacc_type *as_type;
     int offset;
 };

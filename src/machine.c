@@ -53,6 +53,44 @@ tacc_bool tacc_val_is_truthy(struct tacc_val *val) {
 }
 
 void tacc_val_convert(struct tacc_val *val, struct tacc_type *into) {
+    struct tacc_string *str_literal;
+
+    if (into->kind == TYK_ARRAY) {
+        tacc_assert(ASSERT_DIAG,
+                    val->type->kind == TYK_ARRAY,
+                    "can't consteval-convert non-array to array");
+        tacc_assert(
+            ASSERT_ICE,
+            tacc_type_is_character(val->type->extra.array->element_type) &&
+                tacc_type_is_character(into->extra.array->element_type),
+            "converting between arrays that are not string literals in consteval");
+        val->type = into;
+        return;
+    }
+
+    if (into->kind == TYK_PTR) {
+        /* TODO: this type checking is pretty lax */
+        if (val->type->kind == TYK_PTR) {
+            val->type = into;
+            return;
+        }
+
+        tacc_assert(ASSERT_DIAG,
+                    val->type->kind == TYK_ARRAY,
+                    "converting non-array/non-pointer to pointer in consteval");
+        tacc_assert(
+            ASSERT_ICE,
+            tacc_type_is_character(val->type->extra.array->element_type),
+            "converting non-string literal array to pointer in consteval");
+
+        str_literal = val->value.string_literal;
+        val->value.ptr_value = tacc_ptr_val_new();
+        val->value.ptr_value->is_string_literal = 1;
+        val->value.ptr_value->str = str_literal;
+        val->type = into;
+        return;
+    }
+
     if (tacc_type_is_subset(val->type, into)) {
         /* already fits into destination type */
         return;
@@ -195,8 +233,8 @@ struct tacc_val *tacc_val_from_int(int value, struct tacc_type *ty) {
 }
 
 void tacc_ptr_val_free(struct tacc_ptr_val *ptr_val) {
-    if (ptr_val->base_name != NULL) {
-        tacc_dynstring_free(ptr_val->base_name);
+    if (ptr_val->str != NULL && !ptr_val->is_string_literal) {
+        tacc_dynstring_free(ptr_val->str);
     }
     tacc_free(ptr_val->offset);
     tacc_free(ptr_val);
@@ -204,7 +242,9 @@ void tacc_ptr_val_free(struct tacc_ptr_val *ptr_val) {
 
 void tacc_val_free(struct tacc_val *val) {
     if (val->type->kind == TYK_PTR) {
-        tacc_ptr_val_free(val->value.ptr_value);
+        if (val->value.ptr_value != NULL) {
+            tacc_ptr_val_free(val->value.ptr_value);
+        }
     } else if (tacc_val_is_integral(val)) {
         tacc_free(val->value.int_value);
     }
@@ -215,7 +255,8 @@ struct tacc_ptr_val *tacc_ptr_val_new(void) {
     struct tacc_ptr_val *ptr_val;
 
     ptr_val = tacc_malloc(sizeof(struct tacc_ptr_val));
-    ptr_val->base_name = NULL;
+    ptr_val->is_string_literal = 0;
+    ptr_val->str = NULL;
     ptr_val->offset = tacc_u64_new();
 
     return ptr_val;
@@ -348,8 +389,14 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         tacc_assert(ASSERT_TODO, 0, "float-literal consteval");
         break;
     case EX_STRING_LIT:
-        tacc_assert(ASSERT_TODO, 0, "string consteval");
-        break;
+        l_result = tacc_val_new();
+        l_result->type = tacc_type_to_array(
+            tacc_get_basic_type(ctx->basic_types, TYK_CHAR),
+            (uint32_t) (tacc_dynstring_len(expr->extra.string_literal)));
+        l_result->value.string_literal =
+            tacc_dynstring_clone(expr->extra.string_literal);
+
+        return l_result;
     case EX_IDENT:
         if (ctx->global_objects == NULL) {
             break;
@@ -641,71 +688,8 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         tacc_val_free(l_result);
         tacc_val_free(r_result);
         return tacc_val_from_int(0, sint_ty);
-    case EX_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "= consteval");
-        break;
-    case EX_ADD_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "+= consteval");
-        break;
-    case EX_SUB_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "-= consteval");
-        break;
-    case EX_MUL_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "*= consteval");
-        break;
-    case EX_DIV_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "/= consteval");
-        break;
-    case EX_REM_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "%= consteval");
-        break;
-    case EX_BAND_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "&= consteval");
-        break;
-    case EX_BOR_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "|= consteval");
-        break;
-    case EX_BXOR_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "^= consteval");
-        break;
-    case EX_LSH_ASSI:
-        tacc_assert(ASSERT_TODO, 0, "<<= consteval");
-        break;
-    case EX_RSH_ASSI:
-        tacc_assert(ASSERT_TODO, 0, ">>= consteval");
-        break;
-    case EX_INCR_PRE:
-        tacc_assert(ASSERT_TODO, 0, "++pre consteval");
-        break;
-    case EX_DECR_PRE:
-        tacc_assert(ASSERT_TODO, 0, "--pre consteval");
-        break;
-    case EX_INCR_POST:
-        tacc_assert(ASSERT_TODO, 0, "post++ consteval");
-        break;
-    case EX_DECR_POST:
-        tacc_assert(ASSERT_TODO, 0, "post-- consteval");
-        break;
-    case EX_SUBSCRIPT:
-        tacc_assert(ASSERT_TODO, 0, "_[_] consteval");
-        break;
-    case EX_DEREF:
-        tacc_assert(ASSERT_TODO, 0, "deref consteval");
-        break;
     case EX_ADDROF:
         tacc_assert(ASSERT_TODO, 0, "ampersand consteval");
-        break;
-    case EX_MEMBER:
-        tacc_assert(ASSERT_TODO, 0, "_._ consteval");
-        break;
-    case EX_PTR_MEMBER:
-        tacc_assert(ASSERT_TODO, 0, "_->_ consteval");
-        break;
-    case EX_CALL:
-        tacc_assert(ASSERT_TODO, 0, "_(_) consteval");
-        break;
-    case EX_COMMA:
-        tacc_assert(ASSERT_TODO, 0, "_,_ consteval");
         break;
     case EX_CAST:
         tacc_assert(ASSERT_TODO, 0, "(_)_ consteval");
@@ -719,11 +703,33 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
     case EX_SELECT:
         tacc_assert(ASSERT_TODO, 0, "selection consteval");
         break;
-    case EX_COMPOUND_LIT:
-        tacc_assert(ASSERT_TODO, 0, "(_){_} consteval");
-        break;
     case EX_NAME_OF_FUNC:
         tacc_assert(ASSERT_TODO, 0, "__FUNCTION__ consteval");
+        break;
+
+    case EX_ASSI:
+    case EX_ADD_ASSI:
+    case EX_SUB_ASSI:
+    case EX_MUL_ASSI:
+    case EX_DIV_ASSI:
+    case EX_REM_ASSI:
+    case EX_BAND_ASSI:
+    case EX_BOR_ASSI:
+    case EX_BXOR_ASSI:
+    case EX_LSH_ASSI:
+    case EX_RSH_ASSI:
+    case EX_INCR_PRE:
+    case EX_DECR_PRE:
+    case EX_INCR_POST:
+    case EX_DECR_POST:
+    case EX_CALL:
+    case EX_COMMA:
+    case EX_SUBSCRIPT:
+    case EX_DEREF:
+    case EX_MEMBER:
+    case EX_PTR_MEMBER:
+    case EX_COMPOUND_LIT:
+        /* const-eval fail */
         break;
     case EX_BUILTIN_VA_START:
     case EX_BUILTIN_VA_ARG:

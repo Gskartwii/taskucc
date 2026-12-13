@@ -31,7 +31,8 @@ static struct tacc_init_command *tacc_init_command_new(void) {
 
     cmd = tacc_malloc(sizeof(struct tacc_init_command));
     cmd->offset = 0;
-    cmd->stored_expr = NULL;
+    cmd->stored.stored_expr = NULL;
+    cmd->kind = INITCMD_EXPR;
     cmd->as_type = NULL;
 
     return cmd;
@@ -45,8 +46,57 @@ static void tacc_init_store_val(struct tacc_expr *expr,
 
     cmd = tacc_init_command_new();
     cmd->offset = offset;
-    cmd->stored_expr = expr;
+    cmd->stored.stored_expr = expr;
     cmd->as_type = as_type;
+
+    /* TODO: evaluate struct/union/enum types found within the expression */
+
+    tacc_init_command_list_push(ctx->init_commands, cmd);
+}
+
+static void tacc_init_store_string_lit(struct tacc_string *string_literal,
+                                       struct tacc_type *as_type,
+                                       int offset,
+                                       struct tacc_init_eval_ctx *ctx) {
+    struct tacc_init_command *cmd;
+    size_t i;
+    size_t max_length;
+
+    if (as_type->kind == TYK_INCOMPLETE_ARRAY) {
+        max_length = tacc_dynstring_len(string_literal) + 1;
+    } else {
+        tacc_assert(ASSERT_DIAG,
+                    tacc_dynstring_len(string_literal) <=
+                        as_type->extra.array->dimension->low,
+                    "too long of a string used to initialized char[]");
+        max_length = as_type->extra.array->dimension->low;
+    }
+
+    for (i = 0; i < max_length; i = i + 1) {
+        cmd = tacc_init_command_new();
+        cmd->offset = (int) ((size_t) offset + i);
+        if (tacc_dynstring_len(string_literal) > i) {
+            cmd->stored.stored_int = tacc_dynstring_at(string_literal, i);
+        } else {
+            cmd->stored.stored_int = 0;
+        }
+        cmd->kind = INITCMD_INT;
+        cmd->as_type = as_type->extra.array->element_type;
+        tacc_init_command_list_push(ctx->init_commands, cmd);
+    }
+}
+
+static void tacc_init_emit_clear(struct tacc_type *as_type,
+                                 int offset,
+                                 struct tacc_init_eval_ctx *ctx) {
+    struct tacc_init_command *cmd;
+
+    cmd = tacc_init_command_new();
+    cmd->offset = offset;
+    cmd->kind = INITCMD_CLEAR;
+    cmd->as_type = as_type;
+
+    /* TODO: evaluate struct/union/enum types found within the expression */
 
     tacc_init_command_list_push(ctx->init_commands, cmd);
 }
@@ -101,7 +151,8 @@ static void tacc_init_position_rewind(struct tacc_init_position_list *position,
     }
 }
 
-static void tacc_init_dig_to_scalar(struct tacc_init_eval_ctx *ctx) {
+static void tacc_init_dig_to_scalar(struct tacc_init_eval_ctx *ctx,
+                                    tacc_bool is_string_literal) {
     struct tacc_init_position_list_entry *entry;
     struct tacc_field_list_entry *field_entry;
     struct tacc_init_position *position;
@@ -114,6 +165,15 @@ static void tacc_init_dig_to_scalar(struct tacc_init_eval_ctx *ctx) {
             break;
         }
         kind = entry->content->type->kind;
+
+        if (is_string_literal &&
+            (kind == TYK_ARRAY || kind == TYK_INCOMPLETE_ARRAY)) {
+            if (tacc_type_is_character(
+                    entry->content->type->extra.array->element_type)) {
+                break;
+            }
+        }
+
         position = tacc_init_position_new();
         position->start_offset = entry->content->start_offset;
         position->position_in_parent = 0;
@@ -126,6 +186,13 @@ static void tacc_init_dig_to_scalar(struct tacc_init_eval_ctx *ctx) {
                 kind == TYK_UNION || kind == TYK_STRUCT,
                 "this should be impossible: not a scalar, array, union or struct");
             if (kind == TYK_UNION) {
+                /*
+                 * assigning part of a union, so clean up after previous
+                 * entries, especially those that might have pointers
+                 */
+                tacc_init_emit_clear(
+                    entry->content->type, position->start_offset, ctx);
+
                 field_entry = tacc_field_list_get(
                     entry->content->type->extra.onion->fields, 0);
             } else {
@@ -187,6 +254,12 @@ static void tacc_init_position_update(struct tacc_designator_list *chain,
                     ty->kind == TYK_UNION || ty->kind == TYK_STRUCT,
                     "named designator used on non-struct/union type");
         if (ty->kind == TYK_UNION) {
+            /*
+             * assigning part of a union, so clean up after previous
+             * entries, especially those that might have pointers
+             */
+            tacc_init_emit_clear(ty, position->start_offset, ctx);
+
             field = tacc_field_list_find(
                 ty->extra.onion->fields,
                 tacc_dynstring_as_str(
@@ -209,15 +282,15 @@ static void tacc_init_position_update(struct tacc_designator_list *chain,
     }
 }
 
-static struct tacc_type *
-tacc_init_position_scalar_ty(struct tacc_init_eval_ctx *ctx) {
+static struct tacc_type *tacc_init_position_scalar_ty(
+    struct tacc_init_eval_ctx *ctx, tacc_bool is_string_literal) {
     struct tacc_init_position_list_entry *entry;
 
-    tacc_init_dig_to_scalar(ctx);
+    tacc_init_dig_to_scalar(ctx, is_string_literal);
     entry = tacc_init_position_list_get(
         ctx->position, tacc_init_position_list_len(ctx->position) - 1);
     tacc_assert(ASSERT_ICE,
-                tacc_type_is_scalar(entry->content->type),
+                is_string_literal || tacc_type_is_scalar(entry->content->type),
                 "init_position_scalar_ty: not a scalar type");
 
     return entry->content->type;
@@ -299,12 +372,22 @@ static tacc_bool tacc_init_position_advance(struct tacc_init_eval_ctx *ctx,
 static void tacc_init_gen_commands(struct tacc_initializer *initializer,
                                    struct tacc_init_eval_ctx *ctx) {
     struct tacc_sub_initializer_list_entry *entry;
+    struct tacc_init_position_list_entry *pos_entry;
     struct tacc_type *next_ty;
     size_t i;
     size_t entry_depth;
     tacc_bool end_of_object;
 
     entry_depth = tacc_init_position_list_len(ctx->position);
+    pos_entry = tacc_init_position_list_get(ctx->position, entry_depth - 1);
+
+    /*
+     * This is a bracketed initializer. Ensure unassigned fields are zeroed.
+     * For incomplete arrays, pos_entry->content->type will be given a concrete
+     * size later, before execution of this clearing command starts.
+     */
+    tacc_init_emit_clear(
+        pos_entry->content->type, pos_entry->content->start_offset, ctx);
 
     end_of_object = 0;
     for (i = 0; i < tacc_sub_initializer_list_len(initializer->value.list);
@@ -319,7 +402,25 @@ static void tacc_init_gen_commands(struct tacc_initializer *initializer,
                         "initializer continues past end of object");
         }
         if (entry->content->value->plain_expr) {
-            next_ty = tacc_init_position_scalar_ty(ctx);
+            if (entry->content->value->value.expr->kind == EX_STRING_LIT) {
+                next_ty = tacc_init_position_scalar_ty(ctx, 1);
+                if (tacc_type_is_array(next_ty)) {
+                    tacc_init_store_string_lit(
+                        entry->content->value->value.expr->extra.string_literal,
+                        next_ty,
+                        tacc_init_position_offset(ctx->position),
+                        ctx);
+
+                    /*
+                     * this char array is now fully initialized, so don't
+                     * advance within it
+                     */
+                    tacc_init_position_list_pop(ctx->position);
+                    continue;
+                }
+            } else {
+                next_ty = tacc_init_position_scalar_ty(ctx, 0);
+            }
             tacc_init_store_val(entry->content->value->value.expr,
                                 next_ty,
                                 tacc_init_position_offset(ctx->position),
@@ -343,6 +444,9 @@ static void tacc_init_make_array_complete(struct tacc_type *initialized_type,
 
     for (i = 0; i < tacc_init_command_list_len(ctx->init_commands); i = i + 1) {
         entry = tacc_init_command_list_get(ctx->init_commands, i);
+        if (entry->content->kind == INITCMD_CLEAR) {
+            continue;
+        }
         end_size = ((size_t) (entry->content->offset)) +
                    tacc_type_size(entry->content->as_type);
         if (end_size > max_size) {
