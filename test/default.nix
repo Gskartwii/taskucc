@@ -32,7 +32,7 @@ in
         version = "0.1.0";
         dontUnpack = true;
 
-        nativeBuildInputs = [which tasku-m2 tasku-gcc.debug];
+        nativeBuildInputs = [which tasku-m2 tasku-gcc.debug tasku-tasku.tasku-tasku-gcc];
 
         buildPhase = ''
           cd ${./.}
@@ -43,6 +43,10 @@ in
           fi
           echo "=== TASKU-GCC ==="
           if ! ./run.sh tasku-gcc; then
+            ok=false
+          fi
+          echo "=== TASKU-STAGE2 ==="
+          if ! ./run.sh tasku-tasku; then
             ok=false
           fi
           cp ./compile/run-target-unit-tests.sh "$out/bin/target-compile-test"
@@ -77,11 +81,11 @@ in
           name = "taskucc-run-target-unit-test-${stdenv.hostPlatform.system}";
           type = "derivation";
         };
-      compare-m2-gcc = stdenvNoCC.mkDerivation {
-        pname = "compare-taskucc-across-m2-gcc";
+      compare-tinycc-preprocess = stdenvNoCC.mkDerivation {
+        pname = "compare-tinycc-preprocess";
         version = "0.1.0";
         dontUnpack = true;
-        nativeBuildInputs = [pv tasku-m2 tasku-gcc.debug];
+        nativeBuildInputs = [pv tasku-m2 tasku-gcc.debug tasku-tasku.tasku-tasku-gcc];
 
         # LSAN breaks under qemu-user
         env = lib.optionalAttrs stdenv.buildPlatform.isRiscV {
@@ -126,9 +130,19 @@ in
               echo "tasku-m2 $mode failed on $file; timeout"
               continue
             fi
+            if ! timeout 20 tasku-tasku $flags | pv -r > tasku-tasku-test; then
+              ok=false
+              echo "tasku-tasku $mode failed on $file; timeout"
+              continue
+            fi
             if ! diff -q tasku-gcc-test tasku-m2-test; then
               ok=false
-              echo "mismatch found"
+              echo "mismatch found across gcc and m2"
+              continue
+            fi
+            if ! diff -q tasku-gcc-test tasku-tasku-test; then
+              ok=false
+              echo "mismatch found across gcc and taskucc"
               continue
             fi
           done

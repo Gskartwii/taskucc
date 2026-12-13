@@ -6,10 +6,11 @@
     system = localSystem;
   };
   pkgsImport = import inputs.nixpkgs;
+  systems = (pkgsImport {}).lib.systems;
   pkgsBase = pkgsImport {
     inherit localSystem;
     crossSystem =
-      ((pkgsImport {}).lib.systems.elaborate crossSystem)
+      (systems.elaborate crossSystem)
       // {
         isStatic = true;
       };
@@ -23,6 +24,7 @@ in (pkgsBase.extend (final: prev:
         srcFiles = common.src;
       };
       tasku-tasku = callPackage ./nix/tasku-tasku.nix {
+        stdenv = pkgsStatic.stdenv;
         srcFiles = common.src;
       };
       common = callPackage ./nix/common.nix {};
