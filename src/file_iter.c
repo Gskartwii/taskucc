@@ -22,6 +22,8 @@ static void tacc_file_iter_init_str(struct tacc_file_iter *iter,
     iter->at_comments = 0;
     iter->hash_comments = 0;
     iter->permit_splice = 1;
+
+    iter->line = 1;
 }
 
 /* iter: borrow, file: owning */
@@ -111,6 +113,7 @@ char tacc_file_iter_consume_ch(struct tacc_file_iter *iter) {
     if (ch == '\n') {
         iter->is_bol = 1;
         iter->is_ws = 0;
+        iter->line = iter->line + 1;
     } else if (ch == 9 || ch == 12 || ch == ' ') {
         iter->is_ws = 1;
     } else {

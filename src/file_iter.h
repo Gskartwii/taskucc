@@ -20,6 +20,8 @@ struct tacc_file_iter {
     tacc_bool hash_comments;
     tacc_bool hash_comments_bol;
     tacc_bool slash_2_comments;
+
+    int line;
 };
 
 /* return: owning */
