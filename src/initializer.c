@@ -435,12 +435,12 @@ static void tacc_init_gen_commands(struct tacc_initializer *initializer,
 static void tacc_init_make_array_complete(struct tacc_type *initialized_type,
                                           struct tacc_init_eval_ctx *ctx) {
     struct tacc_init_command_list_entry *entry;
-    size_t max_size;
+    size_t max_size_chars;
     size_t end_size;
     size_t type_size;
     size_t i;
 
-    max_size = 0;
+    max_size_chars = 0;
 
     for (i = 0; i < tacc_init_command_list_len(ctx->init_commands); i = i + 1) {
         entry = tacc_init_command_list_get(ctx->init_commands, i);
@@ -449,20 +449,20 @@ static void tacc_init_make_array_complete(struct tacc_type *initialized_type,
         }
         end_size = ((size_t) (entry->content->offset)) +
                    tacc_type_size(entry->content->as_type);
-        if (end_size > max_size) {
-            max_size = end_size;
+        if (end_size > max_size_chars) {
+            max_size_chars = end_size;
         }
     }
 
     /* round up to complete units */
     type_size = tacc_type_size(initialized_type->extra.array->element_type);
-    max_size = max_size + (type_size - (max_size % type_size));
+    max_size_chars = max_size_chars + (type_size - 1);
 
     /* make into complete array type */
     initialized_type->kind = TYK_ARRAY;
     initialized_type->extra.array->dimension = tacc_u64_new();
     tacc_u64_from_u32(initialized_type->extra.array->dimension,
-                      (uint32_t) max_size);
+                      (uint32_t) (max_size_chars / type_size));
 }
 
 void tacc_init_command_free(struct tacc_init_command *cmd) { tacc_free(cmd); }
