@@ -14,8 +14,7 @@
         isStatic = true;
       };
   };
-in
-  (pkgsBase.extend (final: prev:
+in (pkgsBase.extend (final: prev:
     with final; {
       tasku-m2 = callPackage ./nix/tasku-m2.nix {
         srcFiles = common.src;
@@ -32,4 +31,4 @@ in
         paths = [tasku-m2 tasku-gcc.debug];
       };
       tasku-test = targetPackages.callPackage ./test {};
-    })).buildPackages
+    }))
