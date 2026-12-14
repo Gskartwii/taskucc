@@ -15,8 +15,8 @@
   testOn = config: let
     taskuPkgSet' = taskuPkgSet config;
   in {
-    unit-test = taskuPkgSet'.tasku-test.target-unit-test;
-    compare-m2-gcc = taskuPkgSet'.tasku-test.compare-m2-gcc;
+    unit-test = taskuPkgSet'.buildPackages.tasku-test.target-unit-test;
+    compare-m2-gcc = taskuPkgSet'.buildPackages.tasku-test.compare-tinycc-preprocess;
     recurseForDerivations = true;
   };
 in
