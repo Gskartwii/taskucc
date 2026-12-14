@@ -555,10 +555,11 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
     struct tacc_ident_list_entry *param_ident_entry;
     struct tacc_local_var_map_entry *locvar_place;
     size_t i;
+    int stack_alloc_size;
 
-    tacc_cg_output_prelude(state,
-                           "\n\t stp fp, lr, [sp, #-%d]!",
-                           ((int) (state->num_local_bytes + 0xF) & ~0xF));
+    stack_alloc_size = ((int) (state->num_local_bytes + 0xF) & ~0xF);
+    tacc_cg_output_prelude(state, "\n\t sub sp, sp, #%d", stack_alloc_size);
+    tacc_cg_output_prelude(state, "\n\t stp fp, lr, [sp]");
     tacc_cg_output_prelude(state, "\n\t mov fp, sp");
     if (state->func_type->is_vararg) {
         tacc_cg_output_prelude(state, "\n\t stp x0, x1, [fp, #16]");
@@ -583,9 +584,8 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
     }
 
     tacc_cg_output(state, "\n\t mov sp, fp");
-    tacc_cg_output(state,
-                   "\n\t ldp fp, lr, [sp], #%d",
-                   ((int) (state->num_local_bytes + 0xF) & ~0xF));
+    tacc_cg_output(state, "\n\t ldp fp, lr, [sp]");
+    tacc_cg_output(state, "\n\t add sp, sp, #%d", stack_alloc_size);
     tacc_cg_output(state, "\n\t ret");
 }
 
