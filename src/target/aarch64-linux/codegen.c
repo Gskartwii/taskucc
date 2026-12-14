@@ -556,7 +556,8 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
     size_t i;
     int stack_alloc_size;
 
-    stack_alloc_size = ((int) (state->num_local_bytes + 0xF) & ~0xF);
+    stack_alloc_size =
+        ((int) (state->stack_alloc_high_water_mark + 0xF) & ~0xF);
     tacc_cg_output_prelude(state, "\n\t sub sp, sp, #%d", stack_alloc_size);
     tacc_cg_output_prelude(state, "\n\t stp fp, lr, [sp]");
     tacc_cg_output_prelude(state, "\n\t mov fp, sp");

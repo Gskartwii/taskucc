@@ -360,8 +360,10 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
         tacc_cg_output_prelude(state, "\n\t mv s0, sp");
     }
 
-    tacc_cg_output_prelude(
-        state, "\n\t li t6, -%d", (int) (state->num_local_bytes + 0xF) & ~0xF);
+    tacc_cg_output_prelude(state,
+                           "\n\t li t6, -%d",
+                           (int) (state->stack_alloc_high_water_mark + 0xF) &
+                               ~0xF);
     tacc_cg_output_prelude(state, "\n\t add sp, s0, t6");
 
     for (i = 0; i < tacc_callitf_part_list_len(state->interface->param_parts);

@@ -462,7 +462,8 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
 
     tacc_cg_output_prelude(state,
                            "\n\t subq $%d, %%rsp",
-                           (int) (state->num_local_bytes + 0xF) & ~0xF);
+                           (int) (state->stack_alloc_high_water_mark + 0xF) &
+                               ~0xF);
 
     tacc_cg_output(state, "\n\t movq %%rbp, %%rsp");
     tacc_cg_output(state, "\n\t popq %%rbp");

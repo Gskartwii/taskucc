@@ -114,7 +114,10 @@ struct tacc_cg_state {
     struct tacc_label_list *break_stack;
     struct tacc_cg_switch_list *switch_stack;
 
-    size_t num_local_bytes;
+    size_t stack_alloc_high_water_mark;
+    size_t persistent_alloc_size;
+    size_t scratch_allocation_size;
+
     uint32_t clobbered_registers;
     uint32_t func_name;
     int label_counter;
@@ -196,6 +199,7 @@ uint32_t tacc_cg_ensure_over_is_single(struct tacc_cg_state *state,
 uint32_t tacc_cg_ensure_over_is_single_f(struct tacc_cg_state *state,
                                          uint32_t acceptable_registers);
 int tacc_cg_ensure_top_is_scratch(struct tacc_cg_state *state);
+int tacc_cg_alloc_persistent(struct tacc_cg_state *state, struct tacc_type *ty);
 struct tacc_local_var *tacc_cg_alloc_variable(struct tacc_cg_state *state,
                                               struct tacc_type *ty,
                                               uint32_t name_ref);

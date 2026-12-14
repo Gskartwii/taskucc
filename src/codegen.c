@@ -116,7 +116,9 @@ struct tacc_cg_state *tacc_cg_state_new(struct tacc_compiler *compiler) {
     state->break_stack = tacc_label_list_new();
     state->switch_stack = tacc_cg_switch_list_new();
     state->locals = tacc_local_var_map_new(0x100);
-    state->num_local_bytes = 0;
+    state->stack_alloc_high_water_mark = 0;
+    state->scratch_allocation_size = 0;
+    state->persistent_alloc_size = 0;
     state->clobbered_registers = 0;
     state->func_type = NULL;
     state->label_counter = 0;
@@ -1359,6 +1361,10 @@ static struct tacc_cg_switch_case *tacc_cg_switch_case_new(void) {
     return sw_case;
 }
 
+static void tacc_cg_slot_scratchify(struct tacc_cg_state *state,
+                                    struct tacc_slot *slot,
+                                    int offset);
+
 void tacc_cg_compile_stmt(struct tacc_cg_state *state,
                           struct tacc_statement *statement) {
     struct tacc_label_list_entry *lbl_entry;
@@ -1569,10 +1575,20 @@ void tacc_cg_compile_stmt(struct tacc_cg_state *state,
         tacc_assert(ASSERT_DIAG,
                     tacc_type_is_integral(tacc_cg_top_type(state)),
                     "switch controlling expression must have integral type");
-        tacc_cg_slot_spill(state, tacc_cg_get_top(state));
+
+        /*
+         * Ensure nothing can be in scratch at this time; otherwise
+         * alloc_persistent could overflow into that scratch allocation.
+         */
         top = tacc_cg_get_top(state);
-        controlling_expr_scratch_offset = top->place.offset;
+        tacc_assert(
+            ASSERT_ICE,
+            tacc_slot_list_len(state->stack) == 1,
+            "too many values in flight when compiling switch discriminator");
         ty = top->ty;
+        controlling_expr_scratch_offset = tacc_cg_alloc_persistent(state, ty);
+        tacc_cg_slot_scratchify(state, top, controlling_expr_scratch_offset);
+        top = NULL;
         tacc_cg_pop(state);
 
         /* label to switch decision */
@@ -1594,6 +1610,12 @@ void tacc_cg_compile_stmt(struct tacc_cg_state *state,
     tacc_assert(ASSERT_ICE,
                 tacc_cg_stack_is_empty(state),
                 "stack not fully consumed by end of body member");
+
+    /*
+     * safe to reset scratch allocations
+     * TODO: reset/reduce stack frame usage even if switches are in flight
+     */
+    state->scratch_allocation_size = 0;
 }
 
 void tacc_cg_compile_body_member(struct tacc_cg_state *state,
@@ -1631,7 +1653,9 @@ void tacc_cg_compile_function(struct tacc_cg_state *state,
     state->interface = tacc_target_callitf_from_params(
         state->compiler->basic_types, func_type);
     state->func_name = tacc_declarator_name(func_def->func_declaration);
-    state->num_local_bytes = (size_t) (state->interface->frame_offset);
+    state->persistent_alloc_size = (size_t) (state->interface->frame_offset);
+    state->stack_alloc_high_water_mark =
+        (size_t) (state->interface->frame_offset);
 
     declarator = func_def->innermost_declarator;
     if (declarator->extra.func_decl->param_list_kind == FUNCPARAM_LIST ||
@@ -1670,6 +1694,40 @@ void tacc_cg_compile_function(struct tacc_cg_state *state,
     tacc_cg_compile_compound_member_list(state, func_def->statements);
 }
 
+static void tacc_cg_slot_scratchify(struct tacc_cg_state *state,
+                                    struct tacc_slot *slot,
+                                    int offset) {
+    switch (slot->place_kind) {
+    case PLACE_NONE:
+        tacc_assert(ASSERT_ICE, 0, "cannot scratchify a void value");
+        break;
+    case PLACE_REGISTER:
+        tacc_target_cg_store_reg_to_scratch(
+            state, offset, slot->place.reg, slot->ty, 0);
+        break;
+    case PLACE_REGISTER_PAIR:
+        tacc_target_cg_store_reg_pair_to_scratch(
+            state, offset, slot->place.pair.reg, slot->place.pair.reg_2);
+        break;
+    case PLACE_SCRATCH:
+        if (slot->place.offset == offset) {
+            break;
+        }
+        tacc_target_cg_memcpy(state,
+                              MEMBASE_FP,
+                              (uint32_t) (slot->place.offset),
+                              MEMBASE_FP,
+                              (uint32_t) (offset),
+                              tacc_type_size(slot->ty),
+                              tacc_type_alignment_p2(slot->ty));
+        break;
+    case PLACE_FLOAT_REGISTER:
+        tacc_target_cg_store_f_reg_to_scratch(
+            state, offset, slot->place.reg, slot->ty, 0);
+        break;
+    }
+}
+
 void tacc_cg_slot_spill(struct tacc_cg_state *state, struct tacc_slot *slot) {
     int offset;
 
@@ -1678,22 +1736,7 @@ void tacc_cg_slot_spill(struct tacc_cg_state *state, struct tacc_slot *slot) {
     }
     offset = tacc_cg_alloc_scratch(
         state, tacc_type_size(slot->ty), tacc_type_alignment_p2(slot->ty));
-    if (slot->place_kind == PLACE_REGISTER) {
-        tacc_target_cg_store_reg_to_scratch(
-            state, offset, slot->place.reg, slot->ty, 0);
-        slot->place_kind = PLACE_SCRATCH;
-        slot->place.offset = offset;
-        return;
-    }
-    if (slot->place_kind == PLACE_FLOAT_REGISTER) {
-        tacc_target_cg_store_f_reg_to_scratch(
-            state, offset, slot->place.reg, slot->ty, 0);
-        slot->place_kind = PLACE_SCRATCH;
-        slot->place.offset = offset;
-        return;
-    }
-    tacc_target_cg_store_reg_pair_to_scratch(
-        state, offset, slot->place.pair.reg, slot->place.pair.reg_2);
+    tacc_cg_slot_scratchify(state, slot, offset);
     slot->place_kind = PLACE_SCRATCH;
     slot->place.offset = offset;
 }
@@ -2171,33 +2214,49 @@ void tacc_cg_finalize(struct tacc_cg_state *state) {
     tacc_target_cg_finalize(state);
 }
 
-struct tacc_local_var *tacc_cg_alloc_variable(struct tacc_cg_state *state,
-                                              struct tacc_type *ty,
-                                              uint32_t name_ref) {
-    struct tacc_local_var *var;
+static void tacc_cg_update_stack_alloc_high_w_m(struct tacc_cg_state *state) {
+    size_t new_alloc_size;
+
+    new_alloc_size =
+        state->persistent_alloc_size + state->scratch_allocation_size;
+    if (new_alloc_size > state->stack_alloc_high_water_mark) {
+        state->stack_alloc_high_water_mark = new_alloc_size;
+    }
+}
+
+int tacc_cg_alloc_persistent(struct tacc_cg_state *state,
+                             struct tacc_type *ty) {
     size_t size;
     size_t align;
+    int offset;
 
     size = tacc_type_size(ty);
     align = tacc_type_alignment_p2(ty);
-    state->num_local_bytes = tacc_align_up(state->num_local_bytes, align);
+    state->persistent_alloc_size =
+        tacc_align_up(state->persistent_alloc_size, align);
+    state->persistent_alloc_size = state->persistent_alloc_size + size;
     if (state->interface->frame_grows_upward) {
-        state->num_local_bytes = state->num_local_bytes + size;
-        var = tacc_cg_add_variable(
-            state, ty, name_ref, ((int) (state->num_local_bytes - size)));
+        offset = ((int) (state->persistent_alloc_size - size));
     } else {
-        state->num_local_bytes = state->num_local_bytes + size;
-        var = tacc_cg_add_variable(
-            state, ty, name_ref, -((int) (state->num_local_bytes)));
+        offset = -((int) (state->persistent_alloc_size));
     }
+    tacc_cg_update_stack_alloc_high_w_m(state);
 
-    return var;
+    return offset;
+}
+
+struct tacc_local_var *tacc_cg_alloc_variable(struct tacc_cg_state *state,
+                                              struct tacc_type *ty,
+                                              uint32_t name_ref) {
+    return tacc_cg_add_variable(
+        state, ty, name_ref, tacc_cg_alloc_persistent(state, ty));
 }
 
 int tacc_cg_alloc_scratch(struct tacc_cg_state *state,
                           size_t size,
                           size_t alignment_p2) {
     size_t actual_size;
+    int offset;
 
     if (size < 8) {
         /* ensure at least register sized unit is always stored */
@@ -2211,16 +2270,23 @@ int tacc_cg_alloc_scratch(struct tacc_cg_state *state,
                 "scratch alignment %d exceeds stack alignment of 16",
                 alignment_p2);
     if (state->interface->frame_grows_upward) {
-        state->num_local_bytes =
-            tacc_align_up(state->num_local_bytes, alignment_p2);
-        state->num_local_bytes = state->num_local_bytes + actual_size;
-        return (int) (state->num_local_bytes - actual_size);
+        state->scratch_allocation_size =
+            tacc_align_up(state->scratch_allocation_size, alignment_p2);
+        state->scratch_allocation_size =
+            state->scratch_allocation_size + actual_size;
+        offset = (int) (state->persistent_alloc_size +
+                        state->scratch_allocation_size - actual_size);
     } else {
-        state->num_local_bytes =
-            tacc_align_up(state->num_local_bytes, alignment_p2);
-        state->num_local_bytes = state->num_local_bytes + actual_size;
-        return -((int) (state->num_local_bytes));
+        state->scratch_allocation_size =
+            tacc_align_up(state->scratch_allocation_size, alignment_p2);
+        state->scratch_allocation_size =
+            state->scratch_allocation_size + actual_size;
+        offset = -((int) (state->scratch_allocation_size +
+                          state->persistent_alloc_size));
     }
+    tacc_cg_update_stack_alloc_high_w_m(state);
+
+    return offset;
 }
 
 struct tacc_local_var *tacc_cg_add_variable(struct tacc_cg_state *state,
