@@ -1746,29 +1746,21 @@ void tacc_target_cg_va_start(struct tacc_cg_state *state) {
 }
 
 void tacc_target_cg_va_copy(struct tacc_cg_state *state) {
-    uint32_t va_list_reg_src;
+    int va_list_src_off;
     uint32_t va_list_reg_dst;
-    uint32_t tmp_reg_1;
-    uint32_t tmp_reg_2;
 
-    va_list_reg_src = tacc_cg_ensure_top_is_single(state, REG_VOLATILE);
-    va_list_reg_dst =
-        tacc_cg_ensure_over_is_single(state, REG_VOLATILE & ~va_list_reg_src);
-    tmp_reg_1 = tacc_target_cg_alloc_freg(state, REGV_VOLATILE);
-    tmp_reg_2 = tacc_target_cg_alloc_freg(state, REGV_VOLATILE & ~tmp_reg_1);
+    va_list_src_off = tacc_cg_ensure_top_is_scratch(state);
+    va_list_reg_dst = tacc_cg_ensure_over_is_single(state, REG_VOLATILE);
     tacc_cg_pop(state);
     tacc_cg_pop(state);
 
-    tacc_cg_output(state,
-                   "\n\t ldp %s, %s, [%s]",
-                   tacc_target_f_register_as_128(tmp_reg_1),
-                   tacc_target_f_register_as_128(tmp_reg_2),
-                   tacc_target_register_as_64(va_list_reg_src));
-    tacc_cg_output(state,
-                   "\n\t stp %s, %s, [%s]",
-                   tacc_target_f_register_as_128(tmp_reg_1),
-                   tacc_target_f_register_as_128(tmp_reg_2),
-                   tacc_target_register_as_64(va_list_reg_dst));
+    tacc_target_cg_memcpy(state,
+                          MEMBASE_FP,
+                          (uint32_t) va_list_src_off,
+                          MEMBASE_REG,
+                          va_list_reg_dst,
+                          32,
+                          3);
 }
 
 void tacc_target_cg_va_arg(struct tacc_cg_state *state,
@@ -1779,10 +1771,6 @@ void tacc_target_cg_va_arg(struct tacc_cg_state *state,
     tacc_assert(ASSERT_TODO,
                 tacc_type_is_integral(arg_type) || arg_type->kind == TYK_PTR,
                 "non-integral va_arg");
-
-    /* current top is `struct va_list_ty **` */
-    tacc_cg_deref(state);
-    /* current top is `struct va_list_ty *` */
 
     va_reg = tacc_cg_ensure_top_is_single(state, REG_VOLATILE);
     tmp_reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE & ~va_reg);
