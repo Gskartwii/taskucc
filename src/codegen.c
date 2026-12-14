@@ -755,6 +755,13 @@ void tacc_cg_call(struct tacc_cg_state *state,
                 itf_part->place.extra.stack.offset -
                     (int) (itf->implicit_stack_use),
                 itf_part->place.extra.stack.size);
+        } else if (itf_part->place.kind == CALLITF_PLACE_BYREF_REGISTER) {
+            /* already spilled */
+            tacc_target_cg_addrof_scratch(
+                state,
+                itf_part->place.extra.reg.reg,
+                current_param->place.offset +
+                    (int) (itf_part->offset_from_param_start));
         } else {
             tacc_target_cg_prepare_arg(state, current_param, itf_part);
         }
@@ -2352,6 +2359,16 @@ void tacc_cg_copy_param(struct tacc_cg_state *state,
         break;
     case CALLITF_PLACE_STACK:
         /* skip */
+        break;
+    case CALLITF_PLACE_BYREF_REGISTER:
+        tacc_target_cg_memcpy(state,
+                              MEMBASE_REG,
+                              param->place.extra.reg.reg,
+                              MEMBASE_FP,
+                              (uint32_t) (param->offset_from_param_start) +
+                                  (uint32_t) (locvar->offset),
+                              tacc_type_size(param->access_as_type),
+                              tacc_type_alignment_p2(param->access_as_type));
         break;
     case CALLITF_PLACE_FIRST_TARGET_SPECIAL:
         tacc_target_cg_copy_param(state, param, locvar);
