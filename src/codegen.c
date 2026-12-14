@@ -2234,6 +2234,8 @@ int tacc_cg_alloc_persistent(struct tacc_cg_state *state,
     align = tacc_type_alignment_p2(ty);
     state->persistent_alloc_size =
         tacc_align_up(state->persistent_alloc_size, align);
+    state->scratch_allocation_size =
+        tacc_align_up(state->scratch_allocation_size, align);
     state->persistent_alloc_size = state->persistent_alloc_size + size;
     if (state->interface->frame_grows_upward) {
         offset = ((int) (state->persistent_alloc_size - size));
@@ -2269,16 +2271,16 @@ int tacc_cg_alloc_scratch(struct tacc_cg_state *state,
                 alignment_p2 <= 4,
                 "scratch alignment %d exceeds stack alignment of 16",
                 alignment_p2);
+    state->persistent_alloc_size =
+        tacc_align_up(state->persistent_alloc_size, alignment_p2);
+    state->scratch_allocation_size =
+        tacc_align_up(state->scratch_allocation_size, alignment_p2);
     if (state->interface->frame_grows_upward) {
-        state->scratch_allocation_size =
-            tacc_align_up(state->scratch_allocation_size, alignment_p2);
         state->scratch_allocation_size =
             state->scratch_allocation_size + actual_size;
         offset = (int) (state->persistent_alloc_size +
                         state->scratch_allocation_size - actual_size);
     } else {
-        state->scratch_allocation_size =
-            tacc_align_up(state->scratch_allocation_size, alignment_p2);
         state->scratch_allocation_size =
             state->scratch_allocation_size + actual_size;
         offset = -((int) (state->scratch_allocation_size +
