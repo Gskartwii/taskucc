@@ -57,12 +57,36 @@ uint32_t tacc_callitf_float_areg(uint32_t index) {
         return 0;
     }
 }
-
-static struct tacc_callitf_part *tacc_target_callitf_part_from_arg(
-    struct tacc_type *arg_type, struct tacc_callitf_state *state) {
+static void tacc_target_callitf_struct_arg(struct tacc_type *arg_type,
+                                           struct tacc_callitf_state *state,
+                                           struct tacc_callitf_part_list *parts,
+                                           size_t param_idx) {
     struct tacc_callitf_part *part;
 
+    tacc_assert(ASSERT_TODO,
+                arg_type->extra.structure->size > 16,
+                "callitf for structs smaller than 16 bytes");
     part = tacc_callitf_part_new();
+    part->param_idx = param_idx;
+    part->access_as_type = arg_type;
+    part->offset_from_param_start = 0;
+    if (state->int_regs_used < 8) {
+        part->place.kind = CALLITF_PLACE_BYREF_REGISTER;
+        part->place.extra.reg.reg = tacc_callitf_areg(state->int_regs_used);
+        state->int_regs_used = state->int_regs_used + 1;
+    } else {
+        tacc_assert(ASSERT_TODO, 0, "PLACE_BYREF_STACK");
+    }
+    tacc_callitf_part_list_push(parts, part);
+}
+
+static void
+tacc_target_callitf_parts_from_arg(struct tacc_type *arg_type,
+                                   struct tacc_callitf_state *state,
+                                   struct tacc_callitf_part_list *parts,
+                                   size_t param_idx) {
+    struct tacc_callitf_part *part;
+
     switch (arg_type->kind) {
     case TYK_BOOL:
     case TYK_CHAR:
@@ -78,6 +102,8 @@ static struct tacc_callitf_part *tacc_target_callitf_part_from_arg(
     case TYK_ULONGLONG:
     case TYK_SLONGLONG:
     case TYK_PTR:
+        part = tacc_callitf_part_new();
+        part->param_idx = param_idx;
         part->access_as_type = arg_type;
         if (state->int_regs_used < 8) {
             part->place.kind = CALLITF_PLACE_REGISTER;
@@ -90,10 +116,13 @@ static struct tacc_callitf_part *tacc_target_callitf_part_from_arg(
             part->place.extra.stack.size = 8;
             state->used_stack = state->used_stack + 8;
         }
+        tacc_callitf_part_list_push(parts, part);
         break;
     case TYK_FLOAT:
     case TYK_DOUBLE:
     case TYK_LONGDOUBLE:
+        part = tacc_callitf_part_new();
+        part->param_idx = param_idx;
         part->access_as_type = arg_type;
         if (state->float_regs_used < 8) {
             if (arg_type->kind == TYK_FLOAT || arg_type->kind == TYK_DOUBLE) {
@@ -120,6 +149,7 @@ static struct tacc_callitf_part *tacc_target_callitf_part_from_arg(
                 state->used_stack = state->used_stack + 8;
             }
         }
+        tacc_callitf_part_list_push(parts, part);
         break;
     case TYK_ARRAY:
     case TYK_INCOMPLETE_ARRAY:
@@ -129,6 +159,8 @@ static struct tacc_callitf_part *tacc_target_callitf_part_from_arg(
         tacc_assert(ASSERT_ICE, 0, "unnormalized function param type");
         break;
     case TYK_STRUCT:
+        tacc_target_callitf_struct_arg(arg_type, state, parts, param_idx);
+        break;
     case TYK_UNION:
         tacc_assert(
             ASSERT_TODO, 0, "call interface for struct/union on aarch64");
@@ -137,8 +169,6 @@ static struct tacc_callitf_part *tacc_target_callitf_part_from_arg(
         tacc_assert(ASSERT_DIAG, 0, "function cannot take void as parameter");
         break;
     }
-
-    return part;
 }
 
 static struct tacc_callitf *tacc_target_callitf_begin(
@@ -218,7 +248,6 @@ struct tacc_callitf *tacc_target_callitf_from_params(
     struct tacc_callitf *ret;
     struct tacc_callitf_state state;
     struct tacc_type_list_entry *ty_entry;
-    struct tacc_callitf_part *part;
     size_t i;
 
     TACC_UNUSED(basic_types);
@@ -226,9 +255,8 @@ struct tacc_callitf *tacc_target_callitf_from_params(
 
     for (i = 0; i < tacc_type_list_len(ty->param_types); i = i + 1) {
         ty_entry = tacc_type_list_get(ty->param_types, i);
-        part = tacc_target_callitf_part_from_arg(ty_entry->content, &state);
-        part->param_idx = i;
-        tacc_callitf_part_list_push(ret->param_parts, part);
+        tacc_target_callitf_parts_from_arg(
+            ty_entry->content, &state, ret->param_parts, i);
     }
 
     if (ty->is_vararg) {
@@ -248,7 +276,6 @@ tacc_target_callitf_at_call_site(struct tacc_type_list *basic_types,
     struct tacc_callitf *ret;
     struct tacc_callitf_state state;
     struct tacc_type_list_entry *ty_entry;
-    struct tacc_callitf_part *part;
     size_t i;
     size_t num_named_params;
 
@@ -259,9 +286,8 @@ tacc_target_callitf_at_call_site(struct tacc_type_list *basic_types,
         num_named_params = tacc_type_list_len(ty->param_types);
         for (i = 0; i < num_named_params; i = i + 1) {
             ty_entry = tacc_type_list_get(ty->param_types, i);
-            part = tacc_target_callitf_part_from_arg(ty_entry->content, &state);
-            part->param_idx = i;
-            tacc_callitf_part_list_push(ret->param_parts, part);
+            tacc_target_callitf_parts_from_arg(
+                ty_entry->content, &state, ret->param_parts, i);
         }
     } else {
         num_named_params = 0;
@@ -269,9 +295,10 @@ tacc_target_callitf_at_call_site(struct tacc_type_list *basic_types,
     if (vararg_types != NULL) {
         for (i = 0; i < tacc_type_list_len(vararg_types); i = i + 1) {
             ty_entry = tacc_type_list_get(vararg_types, i);
-            part = tacc_target_callitf_part_from_arg(ty_entry->content, &state);
-            part->param_idx = num_named_params + i;
-            tacc_callitf_part_list_push(ret->param_parts, part);
+            tacc_target_callitf_parts_from_arg(ty_entry->content,
+                                               &state,
+                                               ret->param_parts,
+                                               num_named_params + i);
         }
     }
 
