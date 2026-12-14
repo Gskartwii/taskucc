@@ -464,8 +464,7 @@ void tacc_target_cg_ext_top(struct tacc_cg_state *state,
     size_t to_width;
 
     slot = tacc_cg_get_top(state);
-    tacc_cg_move(state, slot, REG_VOLATILE);
-    top_reg = slot->place.reg;
+    top_reg = tacc_cg_ensure_top_is_single(state, REG_VOLATILE);
     from_width = tacc_type_bit_width(slot->ty);
     to_width = tacc_type_bit_width(type);
 

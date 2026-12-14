@@ -173,13 +173,6 @@ uint32_t tacc_target_cg_alloc_reg(struct tacc_cg_state *state,
                                   uint32_t desired_registers);
 uint32_t tacc_target_cg_alloc_freg(struct tacc_cg_state *state,
                                    uint32_t desired_registers);
-void tacc_cg_move_pair(struct tacc_cg_state *state,
-                       struct tacc_slot *slot,
-                       uint32_t permissible_low,
-                       uint32_t permissible_high);
-void tacc_cg_move(struct tacc_cg_state *state,
-                  struct tacc_slot *slot,
-                  uint32_t permissible_regs);
 void tacc_cg_copy_param(struct tacc_cg_state *state,
                         struct tacc_callitf_part *param,
                         struct tacc_local_var *locvar);
