@@ -684,6 +684,15 @@ void tacc_target_cg_addrof_var(struct tacc_cg_state *state,
         tacc_type_to_pointer(state->compiler->target->pointer_ty, var->ty, 1));
 }
 
+void tacc_target_cg_addrof_scratch(struct tacc_cg_state *state,
+                                   uint32_t to_reg,
+                                   int offset) {
+    char *reg_name;
+
+    reg_name = tacc_target_register_as_64(to_reg);
+    tacc_cg_output(state, "\n\t add %s, fp, #%d", reg_name, offset);
+}
+
 void tacc_target_cg_dup(struct tacc_cg_state *state) {
     struct tacc_slot *slot;
     uint32_t reg;

@@ -82,6 +82,9 @@ void tacc_target_cg_move_scratch_to_stack(struct tacc_cg_state *state,
                                           int from_fp_offset,
                                           int to_sp_offset,
                                           size_t size);
+void tacc_target_cg_addrof_scratch(struct tacc_cg_state *state,
+                                   uint32_t to_reg,
+                                   int offset);
 void tacc_target_cg_store_reg_to_scratch(struct tacc_cg_state *state,
                                          int offset,
                                          uint32_t reg,

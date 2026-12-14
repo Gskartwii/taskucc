@@ -445,6 +445,15 @@ void tacc_target_cg_addrof_var(struct tacc_cg_state *state,
         tacc_type_to_pointer(state->compiler->target->pointer_ty, var->ty, 1));
 }
 
+void tacc_target_cg_addrof_scratch(struct tacc_cg_state *state,
+                                   uint32_t to_reg,
+                                   int offset) {
+    char *reg_name;
+
+    reg_name = tacc_target_register_as_32(to_reg);
+    tacc_cg_output(state, "\n\t leal %d(%%rbp), %s", offset, reg_name);
+}
+
 static tacc_bool tacc_target_type_fits_in_single_reg(struct tacc_type *ty) {
     if (ty->kind == TYK_PTR) {
         return 1;
