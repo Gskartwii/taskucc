@@ -72,9 +72,8 @@ void tacc_target_cg_store_float(struct tacc_cg_state *state,
 void tacc_target_cg_finalize(struct tacc_cg_state *state);
 void tacc_target_cg_addrof_obj(struct tacc_cg_state *state,
                                struct tacc_global_object *object);
-void tacc_target_cg_alloc_stack(struct tacc_cg_state *state,
-                                size_t space,
-                                size_t align_p2);
+void tacc_target_cg_alloc_stack(struct tacc_cg_state *state, size_t space);
+void tacc_target_cg_dealloc_stack(struct tacc_cg_state *state, size_t space);
 void tacc_target_cg_load_scratch_part(struct tacc_cg_state *state,
                                       int offset,
                                       uint32_t to_reg,

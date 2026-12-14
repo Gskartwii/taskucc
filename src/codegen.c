@@ -651,7 +651,6 @@ void tacc_cg_call(struct tacc_cg_state *state,
     size_t i;
     size_t vararg_start;
     size_t needed_stack_space;
-    size_t needed_stack_alignment;
     size_t part_end;
     size_t current_param_idx;
     struct tacc_callitf *itf;
@@ -698,14 +697,10 @@ void tacc_cg_call(struct tacc_cg_state *state,
     tacc_cg_flush_stack(state);
 
     needed_stack_space = 0;
-    needed_stack_alignment = 0;
     for (i = 0; i < tacc_callitf_part_list_len(itf->param_parts); i = i + 1) {
         itf_part_entry = tacc_callitf_part_list_get(itf->param_parts, i);
         itf_part = itf_part_entry->content;
         if (itf_part->place.kind == CALLITF_PLACE_STACK) {
-            if (itf_part->place.extra.stack.align_p2 > needed_stack_alignment) {
-                needed_stack_alignment = itf_part->place.extra.stack.align_p2;
-            }
             part_end =
                 tacc_align_up(itf_part->place.extra.stack.size +
                                   (size_t) (itf_part->place.extra.stack.offset),
@@ -716,8 +711,7 @@ void tacc_cg_call(struct tacc_cg_state *state,
             }
         }
     }
-    tacc_target_cg_alloc_stack(
-        state, tacc_align_up(needed_stack_space, 4), needed_stack_alignment);
+    tacc_target_cg_alloc_stack(state, tacc_align_up(needed_stack_space, 4));
 
     current_param = NULL;
     current_param_idx = num_args;
@@ -796,6 +790,8 @@ void tacc_cg_call(struct tacc_cg_state *state,
             state, itf, fn_type->extra.function->return_type);
         break;
     }
+
+    tacc_target_cg_dealloc_stack(state, tacc_align_up(needed_stack_space, 4));
 
     tacc_callitf_free(itf);
 }

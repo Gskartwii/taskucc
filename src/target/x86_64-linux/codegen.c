@@ -610,16 +610,19 @@ void tacc_target_cg_addrof_obj(struct tacc_cg_state *state,
                                           1));
 }
 
-void tacc_target_cg_alloc_stack(struct tacc_cg_state *state,
-                                size_t space,
-                                size_t align_p2) {
-    if (align_p2 > 4) {
-        tacc_cg_output(state, "\n\t andq $-%d, %%rsp", 1 << align_p2);
-    }
+void tacc_target_cg_alloc_stack(struct tacc_cg_state *state, size_t space) {
 #ifdef __M2__
     tacc_cg_output(state, "\n\t subq $%d, %%rsp", space);
 #else
     tacc_cg_output(state, "\n\t subq $%" PRIsz ", %%rsp", space);
+#endif
+}
+
+void tacc_target_cg_dealloc_stack(struct tacc_cg_state *state, size_t space) {
+#ifdef __M2__
+    tacc_cg_output(state, "\n\t addq $%d, %%rsp", space);
+#else
+    tacc_cg_output(state, "\n\t addq $%" PRIsz ", %%rsp", space);
 #endif
 }
 
