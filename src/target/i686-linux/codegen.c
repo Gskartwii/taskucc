@@ -315,22 +315,23 @@ void tacc_target_cg_xchg_reg_reg(struct tacc_cg_state *state,
 
 void tacc_target_cg_finalize(struct tacc_cg_state *state) {
     /* sp at 16k - 4 */
-    tacc_cg_output_prelude(state, "\n\t pushl %%ebp");
-    tacc_cg_output_prelude(state, "\n\t movl %%esp, %%ebp");
+    tacc_cg_enter_prelude(state);
+    tacc_cg_output(state, "\n\t pushl %%ebp");
+    tacc_cg_output(state, "\n\t movl %%esp, %%ebp");
 
     /* sp at 16k - 8 */
-    tacc_cg_output_prelude(state, "\n\t pushl %%ebx");
+    tacc_cg_output(state, "\n\t pushl %%ebx");
     /* sp at 16k - 12 */
-    tacc_cg_output_prelude(state, "\n\t pushl %%esi");
+    tacc_cg_output(state, "\n\t pushl %%esi");
     /* sp at 16k - 16 */
-    tacc_cg_output_prelude(state, "\n\t pushl %%edi");
+    tacc_cg_output(state, "\n\t pushl %%edi");
 
     /* no need to move params to stack, they should already all be on stack */
 
-    tacc_cg_output_prelude(state,
-                           "\n\t subl $%d, %%esp",
-                           (int) (state->stack_alloc_high_water_mark + 0xF) &
-                               ~0xF);
+    tacc_cg_output(state,
+                   "\n\t subl $%d, %%esp",
+                   (int) (state->stack_alloc_high_water_mark + 0xF) & ~0xF);
+    tacc_cg_leave_prelude(state);
 
     tacc_cg_output(state, "\n\t leal -12(%%ebp), %%esp");
     tacc_cg_output(state, "\n\t popl %%edi");
@@ -658,34 +659,22 @@ void tacc_target_cg_move_scratch_to_stack(struct tacc_cg_state *state,
 void tacc_target_cg_store_reg_to_scratch(struct tacc_cg_state *state,
                                          int offset,
                                          uint32_t reg,
-                                         struct tacc_type *ty,
-                                         tacc_bool in_prelude) {
-    if (in_prelude) {
-        tacc_cg_output_prelude(
-            state,
-            "\n\t mov%s %s, %d(%%ebp)",
-            tacc_target_op_suffix(tacc_type_bit_width(ty)),
-            tacc_target_register_name(reg, tacc_type_bit_width(ty)),
-            offset);
-    } else {
-        tacc_cg_output(state,
-                       "\n\t mov%s %s, %d(%%ebp)",
-                       tacc_target_op_suffix(tacc_type_bit_width(ty)),
-                       tacc_target_register_name(reg, tacc_type_bit_width(ty)),
-                       offset);
-    }
+                                         struct tacc_type *ty) {
+    tacc_cg_output(state,
+                   "\n\t mov%s %s, %d(%%ebp)",
+                   tacc_target_op_suffix(tacc_type_bit_width(ty)),
+                   tacc_target_register_name(reg, tacc_type_bit_width(ty)),
+                   offset);
 }
 
 void tacc_target_cg_store_f_reg_to_scratch(struct tacc_cg_state *state,
                                            int offset,
                                            uint32_t reg,
-                                           struct tacc_type *ty,
-                                           tacc_bool in_prelude) {
+                                           struct tacc_type *ty) {
     TACC_UNUSED(state);
     TACC_UNUSED(offset);
     TACC_UNUSED(reg);
     TACC_UNUSED(ty);
-    TACC_UNUSED(in_prelude);
     tacc_assert(ASSERT_ICE, 0, "float regs don't exist");
 }
 

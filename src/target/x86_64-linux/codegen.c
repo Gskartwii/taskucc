@@ -421,30 +421,31 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
     struct tacc_local_var_map_entry *locvar_place;
     size_t i;
 
+    tacc_cg_enter_prelude(state);
     /* function entry with stack at 16k - 8 */
-    tacc_cg_output_prelude(state, "\n\t pushq %%rbp");
+    tacc_cg_output(state, "\n\t pushq %%rbp");
     /* stack now aligned to 16 bytes */
-    tacc_cg_output_prelude(state, "\n\t movq %%rsp, %%rbp");
+    tacc_cg_output(state, "\n\t movq %%rsp, %%rbp");
 
     if (state->func_type->is_vararg) {
         /* reg_save_area: rbp - 176 */
-        tacc_cg_output_prelude(state, "\n\t movq %%rdi, -176(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movq %%rsi, -168(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movq %%rdx, -160(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movq %%rcx, -152(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movq %%r8, -144(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movq %%r9, -136(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t testb %%al, %%al");
-        tacc_cg_output_prelude(state, "\n\t je 1f");
-        tacc_cg_output_prelude(state, "\n\t movaps %%xmm0, -128(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movaps %%xmm1, -112(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movaps %%xmm2, -96(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movaps %%xmm3, -80(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movaps %%xmm4, -64(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movaps %%xmm5, -48(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movaps %%xmm6, -32(%%rbp)");
-        tacc_cg_output_prelude(state, "\n\t movaps %%xmm7, -16(%%rbp)");
-        tacc_cg_output_prelude(state, "\n1:");
+        tacc_cg_output(state, "\n\t movq %%rdi, -176(%%rbp)");
+        tacc_cg_output(state, "\n\t movq %%rsi, -168(%%rbp)");
+        tacc_cg_output(state, "\n\t movq %%rdx, -160(%%rbp)");
+        tacc_cg_output(state, "\n\t movq %%rcx, -152(%%rbp)");
+        tacc_cg_output(state, "\n\t movq %%r8, -144(%%rbp)");
+        tacc_cg_output(state, "\n\t movq %%r9, -136(%%rbp)");
+        tacc_cg_output(state, "\n\t testb %%al, %%al");
+        tacc_cg_output(state, "\n\t je 1f");
+        tacc_cg_output(state, "\n\t movaps %%xmm0, -128(%%rbp)");
+        tacc_cg_output(state, "\n\t movaps %%xmm1, -112(%%rbp)");
+        tacc_cg_output(state, "\n\t movaps %%xmm2, -96(%%rbp)");
+        tacc_cg_output(state, "\n\t movaps %%xmm3, -80(%%rbp)");
+        tacc_cg_output(state, "\n\t movaps %%xmm4, -64(%%rbp)");
+        tacc_cg_output(state, "\n\t movaps %%xmm5, -48(%%rbp)");
+        tacc_cg_output(state, "\n\t movaps %%xmm6, -32(%%rbp)");
+        tacc_cg_output(state, "\n\t movaps %%xmm7, -16(%%rbp)");
+        tacc_cg_output(state, "\n1:");
     }
 
     for (i = 0; i < tacc_callitf_part_list_len(state->interface->param_parts);
@@ -460,10 +461,10 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
 
     /* non-volatile registers not allocated */
 
-    tacc_cg_output_prelude(state,
-                           "\n\t subq $%d, %%rsp",
-                           (int) (state->stack_alloc_high_water_mark + 0xF) &
-                               ~0xF);
+    tacc_cg_output(state,
+                   "\n\t subq $%d, %%rsp",
+                   (int) (state->stack_alloc_high_water_mark + 0xF) & ~0xF);
+    tacc_cg_leave_prelude(state);
 
     tacc_cg_output(state, "\n\t movq %%rbp, %%rsp");
     tacc_cg_output(state, "\n\t popq %%rbp");
@@ -736,29 +737,18 @@ void tacc_target_cg_normalize_retval(struct tacc_cg_state *state,
 void tacc_target_cg_store_reg_to_scratch(struct tacc_cg_state *state,
                                          int offset,
                                          uint32_t reg,
-                                         struct tacc_type *ty,
-                                         tacc_bool in_prelude) {
-    if (in_prelude) {
-        tacc_cg_output_prelude(
-            state,
-            "\n\t mov%s %s, %d(%%rbp)",
-            tacc_target_op_suffix(tacc_type_bit_width(ty)),
-            tacc_target_register_name(reg, tacc_type_bit_width(ty)),
-            offset);
-    } else {
-        tacc_cg_output(state,
-                       "\n\t mov%s %s, %d(%%rbp)",
-                       tacc_target_op_suffix(tacc_type_bit_width(ty)),
-                       tacc_target_register_name(reg, tacc_type_bit_width(ty)),
-                       offset);
-    }
+                                         struct tacc_type *ty) {
+    tacc_cg_output(state,
+                   "\n\t mov%s %s, %d(%%rbp)",
+                   tacc_target_op_suffix(tacc_type_bit_width(ty)),
+                   tacc_target_register_name(reg, tacc_type_bit_width(ty)),
+                   offset);
 }
 
 void tacc_target_cg_store_f_reg_to_scratch(struct tacc_cg_state *state,
                                            int offset,
                                            uint32_t reg,
-                                           struct tacc_type *ty,
-                                           tacc_bool in_prelude) {
+                                           struct tacc_type *ty) {
     char *op;
 
     if (ty->kind == TYK_FLOAT) {
@@ -767,19 +757,11 @@ void tacc_target_cg_store_f_reg_to_scratch(struct tacc_cg_state *state,
         op = "movsd";
     }
 
-    if (in_prelude) {
-        tacc_cg_output_prelude(state,
-                               "\n\t %s %s, %d(%%rbp)",
-                               op,
-                               tacc_target_register_as_xmm(reg),
-                               offset);
-    } else {
-        tacc_cg_output(state,
-                       "\n\t %s %s, %d(%%rbp)",
-                       op,
-                       tacc_target_register_as_xmm(reg),
-                       offset);
-    }
+    tacc_cg_output(state,
+                   "\n\t %s %s, %d(%%rbp)",
+                   op,
+                   tacc_target_register_as_xmm(reg),
+                   offset);
 }
 
 void tacc_target_cg_store_reg_pair_to_scratch(struct tacc_cg_state *state,

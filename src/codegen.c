@@ -90,16 +90,20 @@ void tacc_cg_output(struct tacc_cg_state *state, char *fmt, ...) {
     va_list va;
 
     va_start(va, fmt);
-    tacc_dynstring_vprintf(state->code_buffer, fmt, va);
+    if (state->in_prelude) {
+        tacc_dynstring_vprintf(state->prelude_buffer, fmt, va);
+    } else {
+        tacc_dynstring_vprintf(state->code_buffer, fmt, va);
+    }
     va_end(va);
 }
 
-void tacc_cg_output_prelude(struct tacc_cg_state *state, char *fmt, ...) {
-    va_list va;
+void tacc_cg_enter_prelude(struct tacc_cg_state *state) {
+    state->in_prelude = 1;
+}
 
-    va_start(va, fmt);
-    tacc_dynstring_vprintf(state->prelude_buffer, fmt, va);
-    va_end(va);
+void tacc_cg_leave_prelude(struct tacc_cg_state *state) {
+    state->in_prelude = 0;
 }
 
 struct tacc_cg_state *tacc_cg_state_new(struct tacc_compiler *compiler) {
@@ -122,6 +126,7 @@ struct tacc_cg_state *tacc_cg_state_new(struct tacc_compiler *compiler) {
     state->clobbered_registers = 0;
     state->func_type = NULL;
     state->label_counter = 0;
+    state->in_prelude = 0;
 
     return state;
 }
@@ -1703,7 +1708,7 @@ static void tacc_cg_slot_scratchify(struct tacc_cg_state *state,
         break;
     case PLACE_REGISTER:
         tacc_target_cg_store_reg_to_scratch(
-            state, offset, slot->place.reg, slot->ty, 0);
+            state, offset, slot->place.reg, slot->ty);
         break;
     case PLACE_REGISTER_PAIR:
         tacc_target_cg_store_reg_pair_to_scratch(
@@ -1723,7 +1728,7 @@ static void tacc_cg_slot_scratchify(struct tacc_cg_state *state,
         break;
     case PLACE_FLOAT_REGISTER:
         tacc_target_cg_store_f_reg_to_scratch(
-            state, offset, slot->place.reg, slot->ty, 0);
+            state, offset, slot->place.reg, slot->ty);
         break;
     }
 }
@@ -2328,16 +2333,14 @@ void tacc_cg_copy_param(struct tacc_cg_state *state,
             state,
             (int) (param->offset_from_param_start) + locvar->offset,
             param->place.extra.reg.reg,
-            param->access_as_type,
-            1);
+            param->access_as_type);
         break;
     case CALLITF_PLACE_FLOAT_REGISTER:
         tacc_target_cg_store_f_reg_to_scratch(
             state,
             (int) (param->offset_from_param_start) + locvar->offset,
             param->place.extra.reg.reg,
-            param->access_as_type,
-            1);
+            param->access_as_type);
         break;
     case CALLITF_PLACE_STACK:
         /* skip */

@@ -88,13 +88,11 @@ void tacc_target_cg_addrof_scratch(struct tacc_cg_state *state,
 void tacc_target_cg_store_reg_to_scratch(struct tacc_cg_state *state,
                                          int offset,
                                          uint32_t reg,
-                                         struct tacc_type *ty,
-                                         tacc_bool in_prelude);
+                                         struct tacc_type *ty);
 void tacc_target_cg_store_f_reg_to_scratch(struct tacc_cg_state *state,
                                            int offset,
                                            uint32_t reg,
-                                           struct tacc_type *ty,
-                                           tacc_bool in_prelude);
+                                           struct tacc_type *ty);
 void tacc_target_cg_store_reg_pair_to_scratch(struct tacc_cg_state *state,
                                               int offset,
                                               uint32_t reg,

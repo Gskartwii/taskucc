@@ -340,31 +340,31 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
     size_t i;
     int frame_pos;
 
+    tacc_cg_enter_prelude(state);
     if (state->func_type->is_vararg) {
         frame_pos = -80;
-        tacc_cg_output_prelude(state, "\n\t sd a0, -64(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd a1, -56(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd a2, -48(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd a3, -40(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd a4, -32(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd a5, -24(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd a6, -16(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd a7, -8(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd ra, -72(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd s0, -80(sp)");
-        tacc_cg_output_prelude(state, "\n\t addi s0, sp, -64");
+        tacc_cg_output(state, "\n\t sd a0, -64(sp)");
+        tacc_cg_output(state, "\n\t sd a1, -56(sp)");
+        tacc_cg_output(state, "\n\t sd a2, -48(sp)");
+        tacc_cg_output(state, "\n\t sd a3, -40(sp)");
+        tacc_cg_output(state, "\n\t sd a4, -32(sp)");
+        tacc_cg_output(state, "\n\t sd a5, -24(sp)");
+        tacc_cg_output(state, "\n\t sd a6, -16(sp)");
+        tacc_cg_output(state, "\n\t sd a7, -8(sp)");
+        tacc_cg_output(state, "\n\t sd ra, -72(sp)");
+        tacc_cg_output(state, "\n\t sd s0, -80(sp)");
+        tacc_cg_output(state, "\n\t addi s0, sp, -64");
     } else {
         frame_pos = -16;
-        tacc_cg_output_prelude(state, "\n\t sd ra, -8(sp)");
-        tacc_cg_output_prelude(state, "\n\t sd s0, -16(sp)");
-        tacc_cg_output_prelude(state, "\n\t mv s0, sp");
+        tacc_cg_output(state, "\n\t sd ra, -8(sp)");
+        tacc_cg_output(state, "\n\t sd s0, -16(sp)");
+        tacc_cg_output(state, "\n\t mv s0, sp");
     }
 
-    tacc_cg_output_prelude(state,
-                           "\n\t li t6, -%d",
-                           (int) (state->stack_alloc_high_water_mark + 0xF) &
-                               ~0xF);
-    tacc_cg_output_prelude(state, "\n\t add sp, s0, t6");
+    tacc_cg_output(state,
+                   "\n\t li t6, -%d",
+                   (int) (state->stack_alloc_high_water_mark + 0xF) & ~0xF);
+    tacc_cg_output(state, "\n\t add sp, s0, t6");
 
     for (i = 0; i < tacc_callitf_part_list_len(state->interface->param_parts);
          i = i + 1) {
@@ -376,6 +376,7 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
             tacc_local_var_map_get(state->locals, param_ident_entry->content);
         tacc_cg_copy_param(state, param_entry->content, locvar_place->content);
     }
+    tacc_cg_leave_prelude(state);
 
     if (state->func_type->is_vararg) {
         tacc_cg_output(state, "\n\t addi sp, s0, 64");
@@ -696,8 +697,7 @@ void tacc_target_cg_move_scratch_to_stack(struct tacc_cg_state *state,
 void tacc_target_cg_store_reg_to_scratch(struct tacc_cg_state *state,
                                          int offset,
                                          uint32_t reg,
-                                         struct tacc_type *ty,
-                                         tacc_bool in_prelude) {
+                                         struct tacc_type *ty) {
     char *reg_name;
     char *op;
 
@@ -721,21 +721,14 @@ void tacc_target_cg_store_reg_to_scratch(struct tacc_cg_state *state,
         return;
     }
 
-    if (in_prelude) {
-        /* assume we don't need to resort to t6 */
-        tacc_cg_output_prelude(
-            state, "\n\t %s %s, %d(s0)", op, reg_name, offset);
-    } else {
-        tacc_target_cg_off_to_t6(state, offset);
-        tacc_cg_output(state, "\n\t %s %s, (t6)", op, reg_name);
-    }
+    tacc_target_cg_off_to_t6(state, offset);
+    tacc_cg_output(state, "\n\t %s %s, (t6)", op, reg_name);
 }
 
 void tacc_target_cg_store_f_reg_to_scratch(struct tacc_cg_state *state,
                                            int offset,
                                            uint32_t reg,
-                                           struct tacc_type *ty,
-                                           tacc_bool in_prelude) {
+                                           struct tacc_type *ty) {
     char *reg_name;
     char *op;
 
@@ -753,14 +746,8 @@ void tacc_target_cg_store_f_reg_to_scratch(struct tacc_cg_state *state,
         return;
     }
 
-    if (in_prelude) {
-        /* assume we don't need to resort to t6 */
-        tacc_cg_output_prelude(
-            state, "\n\t %s %s, %d(s0)", op, reg_name, offset);
-    } else {
-        tacc_target_cg_off_to_t6(state, offset);
-        tacc_cg_output(state, "\n\t %s %s, (t6)", op, reg_name);
-    }
+    tacc_target_cg_off_to_t6(state, offset);
+    tacc_cg_output(state, "\n\t %s %s, (t6)", op, reg_name);
 }
 
 void tacc_target_cg_store_reg_pair_to_scratch(struct tacc_cg_state *state,

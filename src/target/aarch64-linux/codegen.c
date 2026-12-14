@@ -542,7 +542,7 @@ void tacc_target_cg_copy_param(struct tacc_cg_state *state,
     tacc_assert(ASSERT_ICE,
                 in_place->place.kind == CALLITF_PLACE_FLOAT_Q_REGISTER,
                 "expected Q register place");
-    tacc_cg_output_prelude(
+    tacc_cg_output(
         state,
         "\n\t str %s, [fp, #%d]",
         tacc_target_f_register_name(in_place->place.extra.reg.reg, 128),
@@ -558,18 +558,20 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
 
     stack_alloc_size =
         ((int) (state->stack_alloc_high_water_mark + 0xF) & ~0xF);
-    tacc_cg_output_prelude(state, "\n\t sub sp, sp, #%d", stack_alloc_size);
-    tacc_cg_output_prelude(state, "\n\t stp fp, lr, [sp]");
-    tacc_cg_output_prelude(state, "\n\t mov fp, sp");
+
+    tacc_cg_enter_prelude(state);
+    tacc_cg_output(state, "\n\t sub sp, sp, #%d", stack_alloc_size);
+    tacc_cg_output(state, "\n\t stp fp, lr, [sp]");
+    tacc_cg_output(state, "\n\t mov fp, sp");
     if (state->func_type->is_vararg) {
-        tacc_cg_output_prelude(state, "\n\t stp x0, x1, [fp, #16]");
-        tacc_cg_output_prelude(state, "\n\t stp x2, x3, [fp, #32]");
-        tacc_cg_output_prelude(state, "\n\t stp x4, x5, [fp, #48]");
-        tacc_cg_output_prelude(state, "\n\t stp x6, x7, [fp, #64]");
-        tacc_cg_output_prelude(state, "\n\t stp q0, q1, [fp, #80]");
-        tacc_cg_output_prelude(state, "\n\t stp q2, q3, [fp, #112]");
-        tacc_cg_output_prelude(state, "\n\t stp q4, q5, [fp, #144]");
-        tacc_cg_output_prelude(state, "\n\t stp q6, q7, [fp, #176]");
+        tacc_cg_output(state, "\n\t stp x0, x1, [fp, #16]");
+        tacc_cg_output(state, "\n\t stp x2, x3, [fp, #32]");
+        tacc_cg_output(state, "\n\t stp x4, x5, [fp, #48]");
+        tacc_cg_output(state, "\n\t stp x6, x7, [fp, #64]");
+        tacc_cg_output(state, "\n\t stp q0, q1, [fp, #80]");
+        tacc_cg_output(state, "\n\t stp q2, q3, [fp, #112]");
+        tacc_cg_output(state, "\n\t stp q4, q5, [fp, #144]");
+        tacc_cg_output(state, "\n\t stp q6, q7, [fp, #176]");
     }
 
     for (i = 0; i < tacc_callitf_part_list_len(state->interface->param_parts);
@@ -582,6 +584,7 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
             tacc_local_var_map_get(state->locals, param_ident_entry->content);
         tacc_cg_copy_param(state, param_entry->content, locvar_place->content);
     }
+    tacc_cg_leave_prelude(state);
 
     tacc_cg_output(state, "\n\t mov sp, fp");
     tacc_cg_output(state, "\n\t ldp fp, lr, [sp]");
@@ -798,8 +801,7 @@ void tacc_target_cg_move_scratch_to_stack(struct tacc_cg_state *state,
 void tacc_target_cg_store_reg_to_scratch(struct tacc_cg_state *state,
                                          int offset,
                                          uint32_t reg,
-                                         struct tacc_type *ty,
-                                         tacc_bool in_prelude) {
+                                         struct tacc_type *ty) {
     char *width_suffix;
     size_t width;
 
@@ -812,35 +814,21 @@ void tacc_target_cg_store_reg_to_scratch(struct tacc_cg_state *state,
         width_suffix = "";
     }
 
-    if (in_prelude) {
-        tacc_cg_output_prelude(state,
-                               "\n\t str%s %s, [fp, #%d]",
-                               width_suffix,
-                               tacc_target_register_name(reg, width),
-                               offset);
-    } else {
-        tacc_cg_output(state,
-                       "\n\t str%s %s, [fp, #%d]",
-                       width_suffix,
-                       tacc_target_register_name(reg, width),
-                       offset);
-    }
+    tacc_cg_output(state,
+                   "\n\t str%s %s, [fp, #%d]",
+                   width_suffix,
+                   tacc_target_register_name(reg, width),
+                   offset);
 }
 
 void tacc_target_cg_store_f_reg_to_scratch(struct tacc_cg_state *state,
                                            int offset,
                                            uint32_t reg,
-                                           struct tacc_type *ty,
-                                           tacc_bool in_prelude) {
+                                           struct tacc_type *ty) {
     char *reg_name;
 
     reg_name = tacc_target_f_register_name(reg, tacc_type_bit_width(ty));
-    if (in_prelude) {
-        tacc_cg_output_prelude(
-            state, "\n\t str %s, [fp, #%d]", reg_name, offset);
-    } else {
-        tacc_cg_output(state, "\n\t str %s, [fp, #%d]", reg_name, offset);
-    }
+    tacc_cg_output(state, "\n\t str %s, [fp, #%d]", reg_name, offset);
 }
 
 void tacc_target_cg_store_reg_pair_to_scratch(struct tacc_cg_state *state,

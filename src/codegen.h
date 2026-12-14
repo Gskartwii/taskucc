@@ -121,6 +121,8 @@ struct tacc_cg_state {
     uint32_t clobbered_registers;
     uint32_t func_name;
     int label_counter;
+
+    tacc_bool in_prelude;
 };
 
 struct tacc_cg_state *tacc_cg_state_new(struct tacc_compiler *compiler);
@@ -150,10 +152,8 @@ __attribute__((format(printf, 2, 3)))
 #endif
 void tacc_cg_output(struct tacc_cg_state *state, char *fmt, ...);
 
-#ifndef __M2__
-__attribute__((format(printf, 2, 3)))
-#endif
-void tacc_cg_output_prelude(struct tacc_cg_state *state, char *fmt, ...);
+void tacc_cg_enter_prelude(struct tacc_cg_state *state);
+void tacc_cg_leave_prelude(struct tacc_cg_state *state);
 
 struct tacc_slot *tacc_cg_get_top(struct tacc_cg_state *state);
 struct tacc_slot *tacc_cg_get_over(struct tacc_cg_state *state);
