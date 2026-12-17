@@ -5,19 +5,35 @@
 #include "taas.h"
 #include "util.h"
 
+/* Target-specific ASM configuration. */
 struct tacc_asm_target {
+    /* If true, an '@' sign starts a comment. */
     tacc_bool at_comments;
+    /*
+     * If true, a '#' sign starts a comment (but not necessarily as the first
+     * character on a line).
+     */
     tacc_bool hash_comments;
+    /*
+     * If true, a '#' sign starts a comment, even if it is the first non-white
+     * space character on the line.
+     */
     tacc_bool hash_comments_bol;
 };
 
 struct tacc_asm_target *tacc_asm_target_new(void);
+/*
+ * Parse a target-specific asm form, described by target-specific parsing
+ * instructions.
+ */
 tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
                                      struct tacc_asm_match_action *action,
                                      struct tacc_file_iter *iter,
                                      struct tacc_asm_state *state);
+/* Process a parsed asm statement. */
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state);
+/* Declare parsing instructions for this target's instructions. */
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher);
 void tacc_target_asm_statement_part_free(
     struct tacc_target_asm_statement_part *part);
