@@ -107,19 +107,6 @@ void tacc_dynarray_pop(struct tacc_dynarray *array, void *out) {
     array->len = array->len - 1;
 }
 size_t tacc_dynarray_len(struct tacc_dynarray *array) { return array->len; }
-struct tacc_dynarray *tacc_dynarray_clone(struct tacc_dynarray *array) {
-    struct tacc_dynarray *new;
-
-    new = tacc_malloc(sizeof(struct tacc_dynarray));
-    new->cap = array->cap;
-    new->element_size = array->element_size;
-    new->len = array->len;
-    new->buffer = tacc_malloc(array->element_size * array->cap);
-    memcpy(new->buffer, array->buffer, array->element_size * array->cap);
-
-    return new;
-}
-
 void tacc_dynarray_free(struct tacc_dynarray *array) {
     tacc_free(array->buffer);
     tacc_free(array);

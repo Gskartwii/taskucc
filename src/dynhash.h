@@ -5,23 +5,36 @@
 #include <stddef.h>
 #include <string.h>
 
+/* A hash map (currently not dynamically-growable). */
 struct tacc_dynhash {
+    /* Buffer containing the hash map contents. */
     void *buffer;
+    /* Capacity allocated, as count of elements. */
     size_t cap;
+    /* Number of elements currently present in the hash map. */
     size_t fill;
+    /* Size of one stored value in bytes. */
     size_t element_size;
 };
 
+/* A hash value computed from a null-terminated string. */
 uint32_t tacc_str_hash(const char *name);
+/* A hash value computed from a 32-bit integer. */
 uint32_t tacc_u32_hash(uint32_t n);
 struct tacc_dynhash *tacc_dynhash_new(size_t cap, size_t element_size);
 void tacc_dynhash_init(struct tacc_dynhash *hash,
                        size_t cap,
                        size_t element_size);
+/*
+ * Pointer to the position within the hash map buffer where a hashed value
+ * should be stored, given that hash.
+ */
 void *tacc_dynhash_probe(struct tacc_dynhash *hash, size_t index);
+/* Copy an element into the hash map at the given index. */
 void tacc_dynhash_insert_new(struct tacc_dynhash *hash,
                              size_t index,
                              void *elem);
+/* Number of elements currently stored in the hash map. */
 size_t tacc_dynhash_fill_count(struct tacc_dynhash *hash);
 void tacc_dynhash_free(struct tacc_dynhash *hash);
 

@@ -6,46 +6,95 @@
 #include "target/target.h"
 #include "type.h"
 
+/* Representation of a pointer value for constant evaluation. */
 struct tacc_ptr_val {
+    /*
+     * If true, the pointer points into a string literal. Otherwise, the pointer
+     * points into a named object or at a function.
+     */
     tacc_bool is_string_literal;
+    /*
+     * For a string literal, the bytes of the entire string excluding its
+     * implicit NULL pointer. Otherwise, the name of the addressed object or
+     * function.
+     */
     struct tacc_string *str;
+    /* Offset, in bytes, from the start of the pointed object. */
     struct tacc_u64 *offset;
 };
 
+/* Representation of a value for constant evaluation. */
 struct tacc_val {
+    /* The type of the value. Borrowed. */
     struct tacc_type *type;
 
     union {
+        /*
+         * For integer types, the integer value. Signed values are
+         * sign-extended, unsigned values are zero-extended to 64 bits.
+         */
         struct tacc_u64 *int_value;
+        /* For pointer values, the value. */
         struct tacc_ptr_val *ptr_value;
+        /*
+         * For values that are arrays whose element type is a character type,
+         * the bytes of the originating string literal, excluding the implicit
+         * NULL terminator.
+         */
         struct tacc_string *string_literal;
     } value;
 };
 
+/* Context in which constant evaluation takes place. */
 struct tacc_eval_context {
+    /* The target machine. Borrowed. */
     struct tacc_target *target;
+    /* Primitive types. Borrowed. */
     struct tacc_type_list *basic_types;
+    /* Enumerators and objects with static storage duration. Borrowed. */
     struct tacc_global_object_map *global_objects;
 };
 
 struct tacc_val *tacc_val_new(void);
 struct tacc_ptr_val *tacc_ptr_val_new(void);
 void tacc_ptr_val_free(struct tacc_ptr_val *);
+/* Create a deep copy of a value. */
 struct tacc_val *tacc_val_clone(struct tacc_val *val);
 void tacc_val_free(struct tacc_val *val);
+/* Returns true if the value has integer type. */
 tacc_bool tacc_val_is_integral(struct tacc_val *val);
+/* Returns true if the value has scalar type. */
 tacc_bool tacc_val_is_scalar(struct tacc_val *val);
+/* Returns true if the value has arithmetic type. */
 tacc_bool tacc_val_is_arithmetic(struct tacc_val *val);
+/* Returns true if the value has signed integer type. */
 tacc_bool tacc_val_is_signed(struct tacc_val *val);
+/* Returns true if the value does not equal 0 per C semantics. */
 tacc_bool tacc_val_is_truthy(struct tacc_val *val);
+/* Returns true if the value is of integer type and less than zero. */
 tacc_bool tacc_val_is_negative(struct tacc_val *val);
+/* Returns true if the two values are equal. */
 tacc_bool tacc_val_is_eq(struct tacc_val *a, struct tacc_val *b);
+/*
+ * Converts the value to the desired type in-place, asserting that it is
+ * permitted by C.
+ */
 void tacc_val_convert(struct tacc_val *val, struct tacc_type *into);
+/*
+ * Performs the usual arithmetic conversions on the two values, converting them
+ * in-place to a common type.
+ */
 void tacc_val_usual_arithmetic_conversions(struct tacc_val *a,
                                            struct tacc_val *b,
                                            struct tacc_type_list *basic_types);
+/* Constructs an integer value of the desired type. */
 struct tacc_val *tacc_val_from_int(int value, struct tacc_type *ty);
+/* Constructs a zero integer value of the desired type. */
 struct tacc_val *tacc_val_zero(struct tacc_type *ty);
+/*
+ * Attempts to constant-evaluate the expression, returning NULL if it is not
+ * possible.
+ */
 struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
                                       struct tacc_eval_context *ctx);
 

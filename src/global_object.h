@@ -5,13 +5,28 @@
 #include "dynhash.h"
 #include "util.h"
 
+/*
+ * Persistent object: either an enumerator, or an object with static storage
+ * duration.
+ */
 struct tacc_global_object {
+    /* The name of the object. */
     uint32_t name_ref;
 
+    /*
+     * If true, the object is an enumerator; otherwise, it is an object with
+     * static storage duration.
+     */
     tacc_bool is_enumerator;
+    /*
+     * If is_tentative is true, the compiler has only seen a tentative
+     * definition so far.
+     */
     tacc_bool is_tentative;
     union {
+        /* For an enumerator, its value. */
         struct tacc_u64 *enumerator_value;
+        /* For an object with static storage duratino, its type. */
         struct tacc_type *obj_type;
     } extra;
 };

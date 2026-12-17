@@ -101,14 +101,6 @@ tacc_bool tacc_f128_ge(struct tacc_f128 *left, struct tacc_f128 *right) {
     return 1;
 }
 
-tacc_bool tacc_f128_ge_s32(struct tacc_f128 *left, int32_t x) {
-    struct tacc_f128 aux;
-
-    tacc_f128_from_s32(&aux, x);
-
-    return tacc_f128_ge(left, &aux);
-}
-
 void tacc_f128_from_u32(struct tacc_f128 *f, uint32_t n) {
     int leading_zeroes;
     size_t i;

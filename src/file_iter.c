@@ -67,6 +67,7 @@ static void tacc_file_iter_eat_splices(struct tacc_file_iter *iter) {
         if (ch == '\n') {
             iter->src = iter->src + 1;
             iter->src = iter->src + 1;
+            iter->line = iter->line + 1;
         }
     }
 }

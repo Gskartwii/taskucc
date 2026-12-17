@@ -714,17 +714,6 @@ tacc_asm_stmt_get_sub(struct tacc_asm_statement *stmt, size_t index) {
     return entry->content->extra.sub_element;
 }
 
-struct tacc_asm_match_action *tacc_asm_target_matcher(
-    uint32_t kind, struct tacc_target_asm_match_action *target_data) {
-    struct tacc_asm_match_action *action;
-
-    action = tacc_asm_match_action_new();
-    action->kind = kind;
-    action->extra.target_data = target_data;
-
-    return action;
-}
-
 static void tacc_asm_matcher_free(struct tacc_asm_matcher *matcher) {
     tacc_asm_candidates_map_free(matcher->matchers);
     tacc_free(matcher->matchers);

@@ -123,12 +123,26 @@ struct tacc_cg_state *tacc_cg_state_new(struct tacc_compiler *compiler) {
     state->stack_alloc_high_water_mark = 0;
     state->scratch_allocation_size = 0;
     state->persistent_alloc_size = 0;
-    state->clobbered_registers = 0;
     state->func_type = NULL;
     state->label_counter = 0;
     state->in_prelude = 0;
 
     return state;
+}
+
+static struct tacc_local_var *tacc_cg_add_variable(struct tacc_cg_state *state,
+                                                   struct tacc_type *ty,
+                                                   uint32_t name_ref,
+                                                   int stack_offset) {
+    struct tacc_local_var *var;
+
+    var = tacc_local_var_new();
+    var->name_ref = name_ref;
+    var->offset = stack_offset;
+    var->ty = ty;
+    tacc_local_var_map_insert(state->locals, var);
+
+    return var;
 }
 
 struct tacc_local_var *tacc_cg_resolve_local(struct tacc_cg_state *state,
@@ -1920,7 +1934,6 @@ uint32_t tacc_target_cg_alloc_reg(struct tacc_cg_state *state,
         available = desired_registers & ~(occupied_registers);
         reg_chosen = available & (-available);
     }
-    state->clobbered_registers = state->clobbered_registers | reg_chosen;
     return reg_chosen;
 }
 
@@ -1960,7 +1973,6 @@ uint32_t tacc_target_cg_alloc_freg(struct tacc_cg_state *state,
         available = desired_registers & ~(occupied_registers);
         reg_chosen = available & (-available);
     }
-    state->clobbered_registers = state->clobbered_registers | reg_chosen;
     return reg_chosen;
 }
 
@@ -2294,21 +2306,6 @@ int tacc_cg_alloc_scratch(struct tacc_cg_state *state,
     tacc_cg_update_stack_alloc_high_w_m(state);
 
     return offset;
-}
-
-struct tacc_local_var *tacc_cg_add_variable(struct tacc_cg_state *state,
-                                            struct tacc_type *ty,
-                                            uint32_t name_ref,
-                                            int stack_offset) {
-    struct tacc_local_var *var;
-
-    var = tacc_local_var_new();
-    var->name_ref = name_ref;
-    var->offset = stack_offset;
-    var->ty = ty;
-    tacc_local_var_map_insert(state->locals, var);
-
-    return var;
 }
 
 struct tacc_local_var *tacc_local_var_new(void) {
