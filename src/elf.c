@@ -1,6 +1,9 @@
 #include "elf.h"
+#include "dynhash.h"
 #include "dynstring.h"
 #include "target/elf.h"
+
+static void tacc_elf_symbol_free(struct tacc_elf_symbol *symbol);
 
 MK_DYNARRAY_OVER(tacc_elf_section_list,
                  tacc_elf_section_list_entry,
@@ -13,6 +16,30 @@ MK_DYNARRAY_OVER(tacc_elf_section_list,
                  tacc_elf_section_list_len,
                  tacc_elf_section_free,
                  tacc_elf_section_list_free)
+
+MK_DYNARRAY_OVER(tacc_elf_symbol_list,
+                 tacc_elf_symbol_list_entry,
+                 struct tacc_elf_symbol *,
+                 tacc_elf_symbol_list_new,
+                 tacc_elf_symbol_list_init,
+                 tacc_elf_symbol_list_get,
+                 tacc_elf_symbol_list_push,
+                 tacc_elf_symbol_list_pop,
+                 tacc_elf_symbol_list_len,
+                 tacc_elf_symbol_free,
+                 tacc_elf_symbol_list_free)
+
+MK_DYNHASH_OVER(tacc_elf_symbol_map,
+                name->string,
+                tacc_elf_symbol_map_entry,
+                struct tacc_elf_symbol *,
+                tacc_elf_symbol_map_new,
+                tacc_elf_symbol_map_init,
+                tacc_elf_symbol_map_get,
+                tacc_elf_symbol_map_insert,
+                tacc_elf_symbol_map_fill_count,
+                tacc_elf_symbol_free,
+                tacc_elf_symbol_map_free)
 
 static void tacc_elf_output_16(struct tacc_buf *buf, uint16_t val) {
     tacc_buf_w16(buf, val);
@@ -72,6 +99,9 @@ struct tacc_elf *tacc_elf_new(void) {
     elf->strtab = NULL;
     elf->symtab = NULL;
     elf->sections = tacc_elf_section_list_new();
+    elf->symbols = tacc_elf_symbol_map_new(4096);
+    elf->local_symbols = tacc_elf_symbol_list_new();
+    elf->global_symbols = tacc_elf_symbol_list_new();
 
     return elf;
 }
@@ -111,6 +141,49 @@ void tacc_elf_init_sections(struct tacc_elf *elf) {
     elf->symtab->entity_size = (uint32_t) (tacc_buf_len(elf->symtab->content));
     elf->symtab->link = elf->strtab->section_index;
     elf->symtab->info = 1;
+}
+
+static struct tacc_elf_symbol *tacc_elf_symbol_new(void) {
+    struct tacc_elf_symbol *symbol;
+
+    symbol = tacc_malloc(sizeof(struct tacc_elf_symbol));
+    symbol->binding = STB_LOCAL;
+    symbol->ty = STT_NOTYPE;
+    symbol->def_found = 0;
+    symbol->name = NULL;
+    symbol->output_name = NULL;
+    symbol->section_index = 0;
+    symbol->section_offset = 0;
+    symbol->symbol_index = 0;
+    symbol->size = 0;
+
+    return symbol;
+}
+
+static void tacc_elf_symbol_free(struct tacc_elf_symbol *symbol) {
+    if (symbol->output_name != NULL) {
+        tacc_dynstring_free(symbol->output_name);
+    }
+    tacc_dynstring_free(symbol->name);
+    tacc_free(symbol);
+}
+
+struct tacc_elf_symbol *tacc_elf_symbol_get(struct tacc_elf *elf,
+                                            char *symbol_name) {
+    struct tacc_elf_symbol_map_entry *existing_entry;
+    struct tacc_elf_symbol *new_entry;
+
+    existing_entry = tacc_elf_symbol_map_get(elf->symbols, symbol_name);
+    if (existing_entry != NULL) {
+        return existing_entry->content;
+    }
+
+    new_entry = tacc_elf_symbol_new();
+    new_entry->name = tacc_dynstring_new();
+    tacc_dynstring_concat(new_entry->name, symbol_name);
+    tacc_elf_symbol_map_insert(elf->symbols, new_entry);
+
+    return new_entry;
 }
 
 static struct tacc_buf *tacc_elf_output_hdr(struct tacc_elf *elf,
@@ -172,6 +245,95 @@ static struct tacc_buf *tacc_elf_output_hdr(struct tacc_elf *elf,
     return buf;
 }
 
+static void tacc_elf_symtab_finalize(struct tacc_elf *elf) {
+    struct tacc_elf_symbol_map_entry *entry;
+    struct tacc_elf_symbol_list_entry *global_entry;
+    size_t i;
+    size_t count_locals;
+
+    for (i = 0; i < 4096; i = i + 1) {
+        /* TODO: better iterator? */
+        entry = tacc_dynhash_probe(elf->symbols->map, i);
+        if (entry->content == NULL) {
+            continue;
+        }
+        if (!entry->content->def_found &&
+            entry->content->binding == STB_LOCAL) {
+            entry->content->binding = STB_GLOBAL;
+        }
+        if (entry->content->binding == STB_LOCAL) {
+            entry->content->symbol_index =
+                (uint32_t) (tacc_elf_symbol_list_len(elf->local_symbols)) + 1;
+            tacc_elf_symbol_list_push(elf->local_symbols, entry->content);
+        } else {
+            tacc_elf_symbol_list_push(elf->global_symbols, entry->content);
+        }
+    }
+    count_locals = tacc_elf_symbol_list_len(elf->local_symbols);
+    for (i = 0; i < tacc_elf_symbol_list_len(elf->global_symbols); i = i + 1) {
+        global_entry = tacc_elf_symbol_list_get(elf->global_symbols, i);
+        global_entry->content->symbol_index = (uint32_t) (count_locals + i) + 1;
+    }
+}
+
+static void tacc_elf_symtab_serialize(struct tacc_elf *elf) {
+    struct tacc_elf_section *symtab;
+    struct tacc_elf_section *strtab;
+    struct tacc_elf_symbol_list_entry *entry;
+    size_t i;
+    size_t count_locals;
+    uint32_t name_offset;
+    uint8_t st_info;
+
+    symtab = elf->symtab;
+    strtab = elf->strtab;
+    count_locals = tacc_elf_symbol_list_len(elf->local_symbols);
+    /* index of first non-local symbol */
+    symtab->info = (uint32_t) (count_locals + 1);
+
+    for (i = 0; i < tacc_elf_symbol_map_fill_count(elf->symbols); i = i + 1) {
+        if (i < count_locals) {
+            entry = tacc_elf_symbol_list_get(elf->local_symbols, i);
+        } else {
+            entry =
+                tacc_elf_symbol_list_get(elf->global_symbols, i - count_locals);
+        }
+
+        name_offset = (uint32_t) (tacc_buf_len(strtab->content));
+        if (entry->content->output_name != NULL) {
+            tacc_buf_push_str(
+                strtab->content,
+                tacc_dynstring_as_str(entry->content->output_name));
+        } else {
+            tacc_buf_push_str(strtab->content,
+                              tacc_dynstring_as_str(entry->content->name));
+        }
+        tacc_buf_w32(symtab->content, name_offset);
+
+        st_info =
+            (uint8_t) ((entry->content->binding << 4) | (entry->content->ty));
+
+        if (tacc_target_elf_is_32()) {
+            tacc_target_elf_output_addr(elf->symtab->content,
+                                        entry->content->section_offset);
+            tacc_elf_output_32(elf->symtab->content, entry->content->size);
+            tacc_buf_w8(elf->symtab->content, st_info);
+            tacc_buf_w8(elf->symtab->content, 0); /* st_other */
+            tacc_elf_output_16(elf->symtab->content,
+                               (uint16_t) (entry->content->section_index));
+        } else {
+            tacc_buf_w8(elf->symtab->content, st_info);
+            tacc_buf_w8(elf->symtab->content, 0); /* st_other */
+            tacc_elf_output_16(elf->symtab->content,
+                               (uint16_t) (entry->content->section_index));
+            tacc_target_elf_output_addr(elf->symtab->content,
+                                        entry->content->section_offset);
+            tacc_target_elf_output_xword(elf->symtab->content,
+                                         entry->content->size);
+        }
+    }
+}
+
 void tacc_elf_serialize(struct tacc_elf *elf, FILE *out) {
     struct tacc_buf *buf;
     struct tacc_buf *header;
@@ -181,6 +343,10 @@ void tacc_elf_serialize(struct tacc_elf *elf, FILE *out) {
 
     header_len = tacc_target_elf_ehsize();
     buf = tacc_buf_new();
+
+    tacc_elf_symtab_finalize(elf);
+    tacc_elf_symtab_serialize(elf);
+
     elf->shstrtab = tacc_elf_new_section(elf, ".shstrtab");
     elf->shstrtab->type = SHT_STRTAB;
     elf->shstrtab->flags = SHF_STRINGS;
@@ -282,6 +448,14 @@ void tacc_elf_serialize(struct tacc_elf *elf, FILE *out) {
 
 void tacc_elf_free(struct tacc_elf *elf) {
     tacc_elf_section_list_free(elf->sections);
+    tacc_elf_symbol_map_free(elf->symbols);
+    tacc_free(elf->symbols);
+    tacc_free(elf->local_symbols->list->buffer);
+    tacc_free(elf->local_symbols->list);
+    tacc_free(elf->local_symbols);
+    tacc_free(elf->global_symbols->list->buffer);
+    tacc_free(elf->global_symbols->list);
+    tacc_free(elf->global_symbols);
     tacc_free(elf->sections);
     tacc_free(elf);
 }

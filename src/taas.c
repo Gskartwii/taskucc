@@ -211,8 +211,10 @@ struct tacc_string *tacc_asm_try_parse_key(struct tacc_file_iter *iter) {
     return result;
 }
 
-static struct tacc_string *tacc_asm_find_key(struct tacc_file_iter *iter) {
+static struct tacc_string *tacc_asm_find_key(struct tacc_asm_state *state,
+                                             struct tacc_file_iter *iter) {
     struct tacc_string *maybe_key;
+    struct tacc_elf_symbol *symbol;
 
     while (1) {
         tacc_file_iter_eat_ws_no_newlines(iter);
@@ -226,7 +228,14 @@ static struct tacc_string *tacc_asm_find_key(struct tacc_file_iter *iter) {
 
         tacc_file_iter_eat_ws_no_newlines(iter);
         if (tacc_file_iter_accept_ch(iter, ':')) {
-            tacc_assert(ASSERT_TODO, 0, "process labels");
+            symbol = tacc_elf_symbol_get(state->elf,
+                                         tacc_dynstring_as_str(maybe_key));
+            symbol->def_found = 1;
+            symbol->section_index = state->current_section->section_index;
+            symbol->section_offset =
+                (uint32_t) (tacc_buf_len(state->current_section->content));
+            tacc_dynstring_free(maybe_key);
+            continue;
         }
 
         return maybe_key;
@@ -257,11 +266,31 @@ static struct tacc_asm_state *tacc_asm_state_new(void) {
 static void tacc_asm_match_directive(struct tacc_file_iter *iter,
                                      struct tacc_string *key,
                                      struct tacc_asm_state *state) {
-    TACC_UNUSED(iter);
-    TACC_UNUSED(key);
-    TACC_UNUSED(state);
+    struct tacc_elf_symbol *symbol;
+    struct tacc_string *sym_name;
 
-    tacc_assert(ASSERT_TODO, 0, "asm directives");
+    if (!strcmp(".data", tacc_dynstring_as_str(key))) {
+        state->current_section = state->elf->data;
+        return;
+    }
+    if (!strcmp(".text", tacc_dynstring_as_str(key))) {
+        state->current_section = state->elf->text;
+        return;
+    }
+    if (!strcmp(".globl", tacc_dynstring_as_str(key)) ||
+        !strcmp(".global", tacc_dynstring_as_str(key))) {
+        sym_name = tacc_asm_try_parse_key(iter);
+        tacc_assert(
+            ASSERT_DIAG, sym_name != NULL, ".glob[a]l requires a symbol name");
+        symbol =
+            tacc_elf_symbol_get(state->elf, tacc_dynstring_as_str(sym_name));
+        symbol->binding = STB_GLOBAL;
+        tacc_dynstring_free(sym_name);
+        return;
+    }
+
+    tacc_assert(
+        ASSERT_TODO, 0, "asm directive: %s", tacc_dynstring_as_str(key));
 }
 
 tacc_bool tacc_file_iter_accept_tok(struct tacc_file_iter *iter,
@@ -764,10 +793,11 @@ void taas_assemble(struct tacc_file *in_file, FILE *out_file) {
                 continue;
             }
         }
-        key = tacc_asm_find_key(iter);
+        key = tacc_asm_find_key(state, iter);
         if (key != NULL) {
             if (tacc_dynstring_at(key, 0) == '.') {
                 tacc_asm_match_directive(iter, key, state);
+                tacc_dynstring_free(key);
                 continue;
             }
 
