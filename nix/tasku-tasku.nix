@@ -14,7 +14,7 @@
         ${lib.strings.concatMapStringsSep "\n" (file: ''
             $TASKU -c -S ${file} -I${../tasku-libc/include} -o ${toXFile ".s" file} \
               || (echo failed to produce: ${file}; exit 1)
-            $CC -o ${toXFile ".o" file} -c ${toXFile ".s" file} \
+            $TASKU -o ${toXFile ".o" file} -c ${toXFile ".s" file} \
                || (echo failed to produce .o: ${file}; exit 1)
           '')
           srcFiles}
