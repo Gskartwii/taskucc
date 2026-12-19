@@ -421,7 +421,7 @@ static struct tacc_asm_symbol *tacc_asm_match_unary(
             return NULL;
         }
         tacc_assert(
-            ASSERT_DIAG, out_symbol->name != NULL, "unary negation of symbol");
+            ASSERT_DIAG, out_symbol->name == NULL, "unary negation of symbol");
         tacc_u64_neg(out_symbol->offset, out_symbol->offset);
         return out_symbol;
     }
