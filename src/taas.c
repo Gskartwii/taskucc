@@ -756,6 +756,20 @@ tacc_asm_stmt_get_sub(struct tacc_asm_statement *stmt, size_t index) {
     return entry->content->extra.sub_element;
 }
 
+void tacc_asm_stmt_swap_operands(struct tacc_asm_statement *stmt,
+                                 size_t index_1,
+                                 size_t index_2) {
+    struct tacc_asm_statement_part_list_entry *entry_1;
+    struct tacc_asm_statement_part_list_entry *entry_2;
+    struct tacc_asm_statement_part *part_tmp;
+
+    entry_1 = tacc_asm_statement_part_list_get(stmt->parts, index_1);
+    entry_2 = tacc_asm_statement_part_list_get(stmt->parts, index_2);
+    part_tmp = entry_1->content;
+    entry_1->content = entry_2->content;
+    entry_2->content = part_tmp;
+}
+
 static void tacc_asm_matcher_free(struct tacc_asm_matcher *matcher) {
     tacc_asm_candidates_map_free(matcher->matchers);
     tacc_free(matcher->matchers);

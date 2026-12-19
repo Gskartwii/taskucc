@@ -20,6 +20,8 @@ enum tacc_target_asm_stmt {
     INSTR_LEA,
     INSTR_PUSH_REG,
     INSTR_PUSH_IMM,
+    INSTR_TEST_REG,
+    INSTR_TEST_IMM,
 };
 
 enum tacc_target_asm_width {
@@ -158,8 +160,8 @@ static tacc_bool tacc_asm_stmt_is_sib(struct tacc_asm_statement *stmt) {
 }
 
 static void tacc_target_asm_emit_rr(uint32_t width,
-                                    struct tacc_asm_statement *from_op,
-                                    struct tacc_asm_statement *to_op,
+                                    uint32_t reg_op,
+                                    uint32_t rm_op,
                                     uint8_t base_op,
                                     struct tacc_asm_state *state) {
     uint32_t from;
@@ -169,8 +171,8 @@ static void tacc_target_asm_emit_rr(uint32_t width,
     uint8_t op;
     tacc_bool has_high;
 
-    from = tacc_asm_stmt_get_reg(from_op);
-    to = tacc_asm_stmt_get_reg(to_op);
+    from = reg_op;
+    to = rm_op;
 
     rex = 0;
     has_high = 0;
@@ -240,21 +242,6 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
     }
     tacc_assert(ASSERT_TODO, 0, "symbol relocations");
 }
-static void tacc_target_asm_out64_le(struct tacc_asm_state *state,
-                                     struct tacc_asm_symbol *symbol) {
-    if (symbol->name == NULL) {
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->low));
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 8));
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 16));
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 24));
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->high));
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 8));
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 16));
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 24));
-        return;
-    }
-    tacc_assert(ASSERT_TODO, 0, "symbol relocations");
-}
 static void tacc_target_asm_out_le(struct tacc_asm_state *state,
                                    uint32_t width,
                                    struct tacc_asm_symbol *symbol) {
@@ -267,10 +254,8 @@ static void tacc_target_asm_out_le(struct tacc_asm_state *state,
         tacc_target_asm_out16_le(state, symbol);
         break;
     case 32:
-        tacc_target_asm_out32_le(state, symbol);
-        break;
     case 64:
-        tacc_target_asm_out64_le(state, symbol);
+        tacc_target_asm_out32_le(state, symbol);
         break;
     default:
         tacc_assert(ASSERT_ICE, 0, "bad width");
@@ -489,7 +474,11 @@ static void tacc_target_asm_emit_modrm(struct tacc_asm_statement *stmt,
     to_op = tacc_asm_stmt_get_sub(stmt, 3);
 
     if (tacc_asm_stmt_is_reg(from_op) && tacc_asm_stmt_is_reg(to_op)) {
-        tacc_target_asm_emit_rr(width, from_op, to_op, base_op, state);
+        tacc_target_asm_emit_rr(width,
+                                tacc_asm_stmt_get_reg(from_op),
+                                tacc_asm_stmt_get_reg(to_op),
+                                base_op,
+                                state);
     } else if (tacc_asm_stmt_is_sib(from_op)) {
         tacc_target_asm_emit_sib_r(width,
                                    from_op,
@@ -507,6 +496,28 @@ static void tacc_target_asm_emit_modrm(struct tacc_asm_statement *stmt,
     } else {
         tacc_assert(ASSERT_ICE, 0, "I don't know this kind of modrm");
     }
+}
+
+static void tacc_target_asm_emit_imm_r_sib(struct tacc_asm_statement *stmt,
+                                           struct tacc_asm_state *state,
+                                           uint8_t op,
+                                           uint32_t reg_op) {
+    struct tacc_asm_symbol *from_op;
+    struct tacc_asm_statement *to_op;
+    uint32_t width;
+
+    width = tacc_asm_stmt_get_i32(stmt, 1);
+    from_op = tacc_asm_stmt_get_symbol(stmt, 2);
+    to_op = tacc_asm_stmt_get_sub(stmt, 3);
+
+    if (tacc_asm_stmt_is_sib(to_op)) {
+        tacc_target_asm_emit_sib_r(
+            width, to_op, reg_op, op, ASM_WIDTH_L, state);
+    } else {
+        tacc_target_asm_emit_rr(
+            width, reg_op, tacc_asm_stmt_get_reg(to_op), op, state);
+    }
+    tacc_target_asm_out_le(state, width, from_op);
 }
 
 static void tacc_target_asm_emit_mov_imm(struct tacc_asm_statement *stmt,
@@ -553,7 +564,7 @@ static void tacc_target_asm_emit_mov_imm(struct tacc_asm_statement *stmt,
         tacc_target_asm_out_le(state, width, from_op);
         return;
     }
-    tacc_target_asm_emit_sib_r(width, to_op, 0, 0xC6, ASM_WIDTH_L, state);
+    tacc_target_asm_emit_imm_r_sib(stmt, state, 0xC6, 0);
 }
 
 static void tacc_target_asm_emit_push_reg(struct tacc_asm_statement *stmt,
@@ -604,6 +615,17 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case INSTR_MOV_REG:
         tacc_target_asm_emit_modrm(stmt, 0x88, state);
         break;
+    case INSTR_TEST_REG:
+        if (tacc_asm_stmt_is_sib(tacc_asm_stmt_get_sub(stmt, 2))) {
+            /*
+             * If operand 2 is SIB, emit_modrm will try to emit 0x86, which is
+             * not valid. Therefore we should use the equivalent 0x84 form by
+             * swapping operands.
+             */
+            tacc_asm_stmt_swap_operands(stmt, 2, 3);
+        }
+        tacc_target_asm_emit_modrm(stmt, 0x84, state);
+        break;
     case INSTR_LEA:
         tacc_target_asm_emit_sib_r(
             tacc_asm_stmt_get_i32(stmt, 1),
@@ -621,6 +643,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         break;
     case INSTR_PUSH_IMM:
         tacc_target_asm_emit_push_imm(stmt, state);
+        break;
+    case INSTR_TEST_IMM:
+        tacc_target_asm_emit_imm_r_sib(stmt, state, 0xF6, 1);
         break;
     default:
         tacc_assert(ASSERT_ICE, 0, "I don't know this instruction...");
@@ -979,6 +1004,17 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, INSTR_MOV_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_imm_sib(
         matcher, INSTR_MOV_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
+
+    tacc_target_asm_form_bwlq_rr(
+        matcher, INSTR_TEST_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
+    tacc_target_asm_form_bwlq_r_sib(
+        matcher, INSTR_TEST_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
+    tacc_target_asm_form_bwlq_sib_r(
+        matcher, INSTR_TEST_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
+    tacc_target_asm_form_bwlq_imm_r(
+        matcher, INSTR_TEST_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
+    tacc_target_asm_form_bwlq_imm_sib(
+        matcher, INSTR_TEST_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
 
     tacc_target_asm_form_bwlq_sib_r(
         matcher, INSTR_LEA, ASM_WIDTH_WLQ, GEN_BWLQS("lea"));

@@ -206,6 +206,11 @@ uint32_t tacc_asm_stmt_get_i32(struct tacc_asm_statement *stmt, size_t index);
  */
 struct tacc_asm_statement *
 tacc_asm_stmt_get_sub(struct tacc_asm_statement *stmt, size_t index);
+/* Swap two operands of a sub-form in-place. */
+void tacc_asm_stmt_swap_operands(struct tacc_asm_statement *stmt,
+                                 size_t index_1,
+                                 size_t index_2);
+
 /*
  * Get a parsed and evaluated expression located at the given index within the
  * parsed statement.
