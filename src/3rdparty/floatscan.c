@@ -269,7 +269,7 @@ uint32_t th_f128[4] = {10384593, 717069655, 257060992, 658440191};
 int powers_of_10[8] = {
     10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000};
 
-uint32_t decbuf_val(int index) {
+static uint32_t decbuf_val(int index) {
     char *decbuf;
     uint32_t *decbuf_pos;
 
@@ -279,7 +279,7 @@ uint32_t decbuf_val(int index) {
 
     return *decbuf_pos;
 }
-void decbuf_set(int index, uint32_t val) {
+static void decbuf_set(int index, uint32_t val) {
     char *decbuf;
     uint32_t *decbuf_pos;
 
@@ -289,7 +289,7 @@ void decbuf_set(int index, uint32_t val) {
 
     *decbuf_pos = val;
 }
-uint32_t th_val(int index) {
+static uint32_t th_val(int index) {
     char *th;
     uint32_t *th_pos;
 
@@ -299,7 +299,7 @@ uint32_t th_val(int index) {
 
     return *th_pos;
 }
-int calc_p10(int index) {
+static int calc_p10(int index) {
     char *p10;
     int *p10_pos;
 

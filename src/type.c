@@ -39,19 +39,6 @@ tacc_bool tacc_type_is_signed(struct tacc_type *type) {
     return type->extra.int_repr->is_signed;
 }
 
-struct tacc_u64 *tacc_type_max_val(struct tacc_type *type) {
-    tacc_assert(ASSERT_ICE,
-                tacc_type_kind_is_integral(type->kind),
-                "cannot take max val for non-integral type");
-    return type->extra.int_repr->max;
-}
-struct tacc_u64 *tacc_type_min_val(struct tacc_type *type) {
-    tacc_assert(ASSERT_ICE,
-                tacc_type_kind_is_integral(type->kind),
-                "cannot take min val for non-integral type");
-    return type->extra.int_repr->min;
-}
-
 size_t tacc_type_bit_width(struct tacc_type *type) {
     if (type->kind == TYK_PTR) {
         return type->extra.pointer.repr->bit_width;

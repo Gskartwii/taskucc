@@ -107,8 +107,8 @@ static char *tacc_target_op_suffix(size_t width) {
     }
 }
 
-void tacc_target_cg_int_pair(struct tacc_cg_state *state,
-                             struct tacc_val *val) {
+static void tacc_target_cg_int_pair(struct tacc_cg_state *state,
+                                    struct tacc_val *val) {
     enum tacc_target_register register_place;
     enum tacc_target_register register_place_2;
     char *reg;

@@ -73,7 +73,7 @@ static void tacc_parse_options(struct tacc_options *options,
     }
 }
 
-tacc_bool tacc_print_trivia(char *trivia_content, FILE *out_file) {
+static tacc_bool tacc_print_trivia(char *trivia_content, FILE *out_file) {
     char *line_start;
     size_t i;
     tacc_bool printed_indent;
@@ -94,7 +94,7 @@ tacc_bool tacc_print_trivia(char *trivia_content, FILE *out_file) {
     return printed_indent;
 }
 
-void tacc_output_pp(struct tacc_tok_iter *tok_iter, FILE *out_file) {
+static void tacc_output_pp(struct tacc_tok_iter *tok_iter, FILE *out_file) {
     struct pp_tok *token;
     struct pp_tok *pending_trivia;
     enum pp_tok_kind last_tok_kind;
@@ -149,8 +149,8 @@ void tacc_output_pp(struct tacc_tok_iter *tok_iter, FILE *out_file) {
     fprintf(out_file, "\n");
 }
 
-void tacc_apply_defines(struct tacc_string_list *defines,
-                        struct tacc_pp_state *state) {
+static void tacc_apply_defines(struct tacc_string_list *defines,
+                               struct tacc_pp_state *state) {
     struct tacc_string_list_entry *str_entry;
     struct tacc_string *str;
     size_t i;
@@ -180,8 +180,8 @@ void tacc_apply_defines(struct tacc_string_list *defines,
     }
 }
 
-void tacc_apply_include_path(struct tacc_string_list *include_path,
-                             struct tacc_pp_state *state) {
+static void tacc_apply_include_path(struct tacc_string_list *include_path,
+                                    struct tacc_pp_state *state) {
     struct tacc_string_list_entry *str_entry;
     struct tacc_string *str;
     size_t i;

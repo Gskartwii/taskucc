@@ -99,8 +99,8 @@ static void tacc_parse_error(struct tacc_tok_iter *iter, char *msg, ...) {
     tacc_assert(ASSERT_DIAG, 0, "parse error");
 }
 
-uint32_t tacc_parse_registry_intern(struct tacc_parse_registry *registry,
-                                    struct tacc_string *string) {
+static uint32_t tacc_parse_registry_intern(struct tacc_parse_registry *registry,
+                                           struct tacc_string *string) {
     uint32_t pos;
 
     pos = (uint32_t) tacc_string_list_len(registry->interned_strings);
@@ -217,9 +217,10 @@ static tacc_bool tacc_parse_registry_tag_defined_here(
     return 0;
 }
 
-tacc_bool tacc_tok_is_decl_specifier(struct pp_tok *tok,
-                                     struct tacc_parse_registry *registry,
-                                     uint32_t previous_flags) {
+static tacc_bool
+tacc_tok_is_decl_specifier(struct pp_tok *tok,
+                           struct tacc_parse_registry *registry,
+                           uint32_t previous_flags) {
     struct tacc_untagged_ident *ident_descriptor;
 
     if (tok->kind != TOK_IDENT) {
@@ -1172,7 +1173,7 @@ struct tacc_expr *tacc_parse_new_assignment_expression(
     return to_parse;
 }
 
-struct tacc_expr *tacc_parse_new_constant_expression(
+static struct tacc_expr *tacc_parse_new_constant_expression(
     struct tacc_parse_registry *registry, struct tacc_tok_iter *iter) {
     struct tacc_expr *to_parse;
 
@@ -1184,7 +1185,7 @@ struct tacc_expr *tacc_parse_new_constant_expression(
     return to_parse;
 }
 
-struct tacc_ast *tacc_ast_new(void) {
+static struct tacc_ast *tacc_ast_new(void) {
     struct tacc_ast *ast;
 
     ast = tacc_malloc(sizeof(struct tacc_ast));
@@ -1753,10 +1754,10 @@ static void tacc_parse_name_list(struct tacc_tok_iter *iter,
     } while (tacc_tok_iter_accept_tok(iter, TOK_COMMA));
 }
 
-void tacc_parse_func_param_list(struct tacc_function_declarator *decl,
-                                struct tacc_tok_iter *iter,
-                                struct tacc_parse_registry *registry,
-                                tacc_bool maybe_def_function) {
+static void tacc_parse_func_param_list(struct tacc_function_declarator *decl,
+                                       struct tacc_tok_iter *iter,
+                                       struct tacc_parse_registry *registry,
+                                       tacc_bool maybe_def_function) {
     struct tacc_function_param *param;
     enum tacc_storage_class storage_class;
     uint32_t param_name;

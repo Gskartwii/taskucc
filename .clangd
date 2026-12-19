@@ -12,5 +12,6 @@ CompileFlags:
     -Wsign-conversion,
     -Wtype-limits,
     -Wparentheses,
+    -Wmissing-declarations,
     -Isrc
   ]

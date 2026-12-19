@@ -28,7 +28,9 @@ struct tacc_callitf_part *tacc_callitf_part_new(void) {
     return part;
 }
 
-void tacc_callitf_part_free(struct tacc_callitf_part *part) { tacc_free(part); }
+static void tacc_callitf_part_free(struct tacc_callitf_part *part) {
+    tacc_free(part);
+}
 
 MK_DYNARRAY_OVER(tacc_callitf_part_list,
                  tacc_callitf_part_list_entry,

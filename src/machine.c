@@ -140,7 +140,7 @@ tacc_bool tacc_val_is_eq(struct tacc_val *a, struct tacc_val *b) {
     return tacc_u64_eq(a->value.int_value, b->value.int_value);
 }
 
-struct tacc_val *tacc_val_add(struct tacc_val *a, struct tacc_val *b) {
+static struct tacc_val *tacc_val_add(struct tacc_val *a, struct tacc_val *b) {
     struct tacc_val *result;
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
@@ -157,7 +157,7 @@ struct tacc_val *tacc_val_add(struct tacc_val *a, struct tacc_val *b) {
     return result;
 }
 
-struct tacc_val *tacc_val_sub(struct tacc_val *a, struct tacc_val *b) {
+static struct tacc_val *tacc_val_sub(struct tacc_val *a, struct tacc_val *b) {
     struct tacc_val *result;
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
@@ -174,7 +174,7 @@ struct tacc_val *tacc_val_sub(struct tacc_val *a, struct tacc_val *b) {
     return result;
 }
 
-struct tacc_val *tacc_val_mul(struct tacc_val *a, struct tacc_val *b) {
+static struct tacc_val *tacc_val_mul(struct tacc_val *a, struct tacc_val *b) {
     struct tacc_val *result;
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
@@ -191,7 +191,7 @@ struct tacc_val *tacc_val_mul(struct tacc_val *a, struct tacc_val *b) {
     return result;
 }
 
-tacc_bool tacc_val_is_ge(struct tacc_val *a, struct tacc_val *b) {
+static tacc_bool tacc_val_is_ge(struct tacc_val *a, struct tacc_val *b) {
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
                 "non-integral ge");
@@ -200,7 +200,7 @@ tacc_bool tacc_val_is_ge(struct tacc_val *a, struct tacc_val *b) {
     }
     return tacc_u64_uge(a->value.int_value, b->value.int_value);
 }
-tacc_bool tacc_val_is_gt(struct tacc_val *a, struct tacc_val *b) {
+static tacc_bool tacc_val_is_gt(struct tacc_val *a, struct tacc_val *b) {
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
                 "non-integral ge");
@@ -209,7 +209,7 @@ tacc_bool tacc_val_is_gt(struct tacc_val *a, struct tacc_val *b) {
     }
     return tacc_u64_ugt(a->value.int_value, b->value.int_value);
 }
-tacc_bool tacc_val_is_lt(struct tacc_val *a, struct tacc_val *b) {
+static tacc_bool tacc_val_is_lt(struct tacc_val *a, struct tacc_val *b) {
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
                 "non-integral lt");

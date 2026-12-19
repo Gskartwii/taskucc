@@ -13,6 +13,7 @@
     "-Wconversion"
     "-Warith-conversion"
     "-Wno-variadic-macros"
+    "-Wmissing-declarations"
     "-I${../src}"
   ];
   cflags-debug =

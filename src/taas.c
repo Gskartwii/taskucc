@@ -83,7 +83,7 @@ struct tacc_asm_statement *tacc_asm_statement_new(void) {
     return stmt;
 }
 
-struct tacc_asm_candidate *tacc_asm_candidate_new(void) {
+static struct tacc_asm_candidate *tacc_asm_candidate_new(void) {
     struct tacc_asm_candidate *cand;
 
     cand = tacc_malloc(sizeof(struct tacc_asm_candidate));
@@ -92,7 +92,7 @@ struct tacc_asm_candidate *tacc_asm_candidate_new(void) {
     return cand;
 }
 
-struct tacc_asm_candidates *tacc_asm_candidates_new(void) {
+static struct tacc_asm_candidates *tacc_asm_candidates_new(void) {
     struct tacc_asm_candidates *candidates;
 
     candidates = tacc_malloc(sizeof(struct tacc_asm_candidates));
@@ -167,7 +167,7 @@ void tacc_asm_statement_free(struct tacc_asm_statement *statement) {
     tacc_free(statement);
 }
 
-tacc_bool tacc_is_labelic(char ch) {
+static tacc_bool tacc_is_labelic(char ch) {
     if (ch >= '0' && ch <= '9') {
         return 1;
     }
@@ -180,7 +180,7 @@ tacc_bool tacc_is_labelic(char ch) {
     return ch == '_';
 }
 
-struct tacc_string *tacc_asm_try_parse_key(struct tacc_file_iter *iter) {
+static struct tacc_string *tacc_asm_try_parse_key(struct tacc_file_iter *iter) {
     char *start;
     char *ch_ptr;
     char ch;
@@ -293,8 +293,8 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
         ASSERT_TODO, 0, "asm directive: %s", tacc_dynstring_as_str(key));
 }
 
-tacc_bool tacc_file_iter_accept_tok(struct tacc_file_iter *iter,
-                                    const char *tok) {
+static tacc_bool tacc_file_iter_accept_tok(struct tacc_file_iter *iter,
+                                           const char *tok) {
     size_t len;
     char *end;
 

@@ -107,7 +107,7 @@ struct tacc_init_position {
     size_t position_in_parent;
 };
 
-void tacc_init_position_free(struct tacc_init_position *position) {
+static void tacc_init_position_free(struct tacc_init_position *position) {
     tacc_free(position);
 }
 

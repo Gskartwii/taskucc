@@ -1129,7 +1129,7 @@ struct tacc_string *tacc_compile_get_name(struct tacc_compiler *compiler,
     return entry->content;
 }
 
-struct tacc_named_type *tacc_named_type_new(void) {
+static struct tacc_named_type *tacc_named_type_new(void) {
     struct tacc_named_type *named_type;
 
     named_type = tacc_malloc(sizeof(struct tacc_named_type));

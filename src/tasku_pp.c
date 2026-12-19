@@ -696,7 +696,7 @@ static struct pp_tok *tacc_file_iter_lex_ppnum(struct tacc_file_iter *iter,
 }
 
 /* ident: borrow */
-enum pp_ident_kind tacc_recognize_ident_kind(char *ident) {
+static enum pp_ident_kind tacc_recognize_ident_kind(char *ident) {
     if (!strcmp(ident, "auto")) {
         return ID_AUTO;
     }
@@ -1357,9 +1357,9 @@ void tacc_pp_undef(struct tacc_pp_state *state, char *name) {
 }
 
 /* iter: borrow, file: owning, possibly null, state: borrow */
-void tacc_tok_iter_init(struct tacc_tok_iter *iter,
-                        struct tacc_file_iter *file,
-                        struct tacc_pp_state *state) {
+static void tacc_tok_iter_init(struct tacc_tok_iter *iter,
+                               struct tacc_file_iter *file,
+                               struct tacc_pp_state *state) {
     iter->file_iter = file;
     iter->pending = tacc_token_list_new();
     iter->override = NULL;

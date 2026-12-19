@@ -145,8 +145,8 @@ static struct tacc_local_var *tacc_cg_add_variable(struct tacc_cg_state *state,
     return var;
 }
 
-struct tacc_local_var *tacc_cg_resolve_local(struct tacc_cg_state *state,
-                                             uint32_t name_ref) {
+static struct tacc_local_var *tacc_cg_resolve_local(struct tacc_cg_state *state,
+                                                    uint32_t name_ref) {
     struct tacc_local_var_map_entry *entry;
 
     entry = tacc_local_var_map_get(state->locals, name_ref);
@@ -1384,8 +1384,8 @@ static void tacc_cg_slot_scratchify(struct tacc_cg_state *state,
                                     struct tacc_slot *slot,
                                     int offset);
 
-void tacc_cg_compile_stmt(struct tacc_cg_state *state,
-                          struct tacc_statement *statement) {
+static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
+                                 struct tacc_statement *statement) {
     struct tacc_label_list_entry *lbl_entry;
     struct tacc_cg_switch_list_entry *curr_switch_entry;
     struct tacc_cg_switch_case *switch_case;
@@ -1637,8 +1637,8 @@ void tacc_cg_compile_stmt(struct tacc_cg_state *state,
     state->scratch_allocation_size = 0;
 }
 
-void tacc_cg_compile_body_member(struct tacc_cg_state *state,
-                                 struct tacc_compound_member *member) {
+static void tacc_cg_compile_body_member(struct tacc_cg_state *state,
+                                        struct tacc_compound_member *member) {
     if (member->kind == COMPOUND_MEMBER_DECL) {
         tacc_cg_decl(state, member->member.declaration);
         return;
@@ -1815,7 +1815,7 @@ tacc_bool tacc_cg_stack_is_empty(struct tacc_cg_state *state) {
 
 void tacc_slot_free(struct tacc_slot *slot) { tacc_free(slot); }
 
-struct tacc_slot *tacc_slot_new(void) {
+static struct tacc_slot *tacc_slot_new(void) {
     struct tacc_slot *slot;
 
     slot = tacc_malloc(sizeof(struct tacc_slot));

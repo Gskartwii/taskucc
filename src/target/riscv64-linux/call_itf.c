@@ -11,7 +11,7 @@ struct tacc_callitf_state {
     uint32_t used_stack;
 };
 
-uint32_t tacc_callitf_areg(uint32_t index) {
+static uint32_t tacc_callitf_areg(uint32_t index) {
     switch (index) {
     case 0:
         return REG_A0;
@@ -35,7 +35,7 @@ uint32_t tacc_callitf_areg(uint32_t index) {
     }
 }
 
-uint32_t tacc_callitf_float_areg(uint32_t index) {
+static uint32_t tacc_callitf_float_areg(uint32_t index) {
     switch (index) {
     case 0:
         return REGF_A0;

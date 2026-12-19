@@ -1,3 +1,4 @@
+#include "test.h"
 #include "3rdparty/floatscan.h"
 #include "soft_float.h"
 #include "soft_u64.h"
@@ -143,7 +144,7 @@ size_t count_fparse_data = 6;
 #include "testdata/floatscan_out.inc"
 size_t count_fparse_musl = 3658;
 
-int check_eq(struct tacc_u64 *a, struct tacc_u64 *exp) {
+static int check_eq(struct tacc_u64 *a, struct tacc_u64 *exp) {
     if ((a->high != exp->high) || (a->low != exp->low)) {
         printf("  %x:%x != %x:%x (expected)",
                a->high,
@@ -155,7 +156,7 @@ int check_eq(struct tacc_u64 *a, struct tacc_u64 *exp) {
     return 1;
 }
 
-int check_eq_f128(struct tacc_f128 *a, struct tacc_f128 *exp) {
+static int check_eq_f128(struct tacc_f128 *a, struct tacc_f128 *exp) {
     int ok;
     ok = 1;
     if ((a->mant_a != exp->mant_a) || (a->mant_b != exp->mant_b) ||
@@ -186,7 +187,7 @@ int check_eq_f128(struct tacc_f128 *a, struct tacc_f128 *exp) {
     return ok;
 }
 
-uint32_t *read_test_val(uint32_t *data, struct tacc_u64 *out) {
+static uint32_t *read_test_val(uint32_t *data, struct tacc_u64 *out) {
     char *out_data;
     uint32_t *out_data_x;
 
@@ -201,7 +202,7 @@ uint32_t *read_test_val(uint32_t *data, struct tacc_u64 *out) {
     return (uint32_t *) out_data;
 }
 
-uint32_t *read_test_val_f128(uint32_t *data, struct tacc_f128 *out) {
+static uint32_t *read_test_val_f128(uint32_t *data, struct tacc_f128 *out) {
     char *out_data;
     uint32_t *out_data_x;
     uint32_t word;

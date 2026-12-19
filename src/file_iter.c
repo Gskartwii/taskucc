@@ -27,7 +27,8 @@ static void tacc_file_iter_init_str(struct tacc_file_iter *iter,
 }
 
 /* iter: borrow, file: owning */
-void tacc_file_iter_init(struct tacc_file_iter *iter, struct tacc_file *file) {
+static void tacc_file_iter_init(struct tacc_file_iter *iter,
+                                struct tacc_file *file) {
     tacc_file_iter_init_str(iter, file->src, file->src + file->len);
     iter->filename = file->name;
     tacc_free(file);
