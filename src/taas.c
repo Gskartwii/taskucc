@@ -55,6 +55,9 @@ MK_DYNARRAY_OVER(tacc_asm_statement_part_list,
                  tacc_asm_statement_part_free,
                  tacc_asm_statement_part_list_free)
 
+static struct tacc_asm_symbol *
+tacc_asm_match_expr(struct tacc_file_iter *iter, struct tacc_asm_state *state);
+
 struct tacc_asm_match_action *tacc_asm_match_action_new(void) {
     struct tacc_asm_match_action *action;
 
@@ -268,6 +271,7 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
                                      struct tacc_asm_state *state) {
     struct tacc_elf_symbol *symbol;
     struct tacc_string *sym_name;
+    struct tacc_asm_symbol *expr;
 
     if (!strcmp(".data", tacc_dynstring_as_str(key))) {
         state->current_section = state->elf->data;
@@ -275,6 +279,18 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
     }
     if (!strcmp(".text", tacc_dynstring_as_str(key))) {
         state->current_section = state->elf->text;
+        return;
+    }
+    if (!strcmp(".byte", tacc_dynstring_as_str(key))) {
+        do {
+            tacc_file_iter_eat_ws_no_newlines(iter);
+            expr = tacc_asm_match_expr(iter, state);
+            tacc_assert(ASSERT_TODO,
+                        expr->name == NULL,
+                        "output byte-sized symbol expression");
+            tacc_asm_out8(state, expr->offset->low & 0xFF);
+            tacc_file_iter_eat_ws_no_newlines(iter);
+        } while (tacc_file_iter_accept_ch(iter, ','));
         return;
     }
     if (!strcmp(".globl", tacc_dynstring_as_str(key)) ||
@@ -375,9 +391,6 @@ tacc_asm_parse_label_ref(struct tacc_file_iter *iter) {
 
     return symbol;
 }
-
-static struct tacc_asm_symbol *
-tacc_asm_match_expr(struct tacc_file_iter *iter, struct tacc_asm_state *state);
 
 static struct tacc_asm_symbol *tacc_asm_match_unary(
     struct tacc_file_iter *iter, struct tacc_asm_state *state) {
