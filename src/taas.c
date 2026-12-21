@@ -744,16 +744,15 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
             i = i + 1;
 
             if (template_ch == '?') {
-                in_str = va_arg(parts, void *);
+                in_str = va_arg(parts, char *);
                 action = tacc_asm_match_action_new();
                 action->kind = ASMACT_SUB_FORM;
-                action->extra.str_tok = in_str;
                 action->extra.str_tok = in_str;
                 tacc_asm_match_action_list_push(cand->actions, action);
                 continue;
             }
             if (template_ch == 'd') {
-                in_imm32 = va_arg(parts, uint32_t);
+                in_imm32 = (uint32_t) va_arg(parts, int);
                 action = tacc_asm_match_action_new();
                 action->kind = ASMACT_PUSH_IMM32;
                 action->extra.imm32 = in_imm32;
@@ -761,7 +760,7 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
                 continue;
             }
             if (template_ch == 'e') {
-                in_imm32 = va_arg(parts, uint32_t);
+                in_imm32 = (uint32_t) va_arg(parts, int);
                 action = tacc_asm_match_action_new();
                 action->kind = ASMACT_EXPR_OPTIONAL;
                 action->extra.imm32 = in_imm32;
@@ -775,7 +774,7 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
                 continue;
             }
             if (template_ch == 's') {
-                in_str = va_arg(parts, void *);
+                in_str = va_arg(parts, char *);
                 action = tacc_asm_match_action_new();
                 action->kind = ASMACT_STRTOK;
                 action->extra.str_tok = in_str;
