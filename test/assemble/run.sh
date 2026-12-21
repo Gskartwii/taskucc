@@ -39,6 +39,4 @@ if ! $ok; then
     exit 1
 fi
 
-touch "$out"
-
 echo "PASS"
