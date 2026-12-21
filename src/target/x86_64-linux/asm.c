@@ -365,20 +365,26 @@ static void tacc_target_asm_emit_mem_op(uint8_t rex_in,
         is_addr_32 = 1;
         /* fallthrough */
     case SIB_BASE_INDEX:
-        if (is_zero_disp) {
-            mod = 0;
-            displacement = NULL;
-        } else {
-            mod = 2;
-        }
-        rm = ASM_REG_RSP;
         sib_base =
             (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(rm_op, 2));
+
+        if (sib_base == ASM_REG_RBP || sib_base == ASM_REG_R13 || !is_zero_disp) {
+            mod = 2;
+        } else if (is_zero_disp) {
+            mod = 0;
+            displacement = NULL;
+        }
+
+        rm = ASM_REG_RSP;
         sib_index =
             (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(rm_op, 3));
         tacc_assert(
             ASSERT_DIAG, sib_index != ASM_REG_RSP, "cannot use rsp as index");
-        sib_scale = tacc_asm_stmt_get_symbol(rm_op, 4);
+        if (tacc_asm_stmt_is_symbol(rm_op, 4)) {
+            sib_scale = tacc_asm_stmt_get_symbol(rm_op, 4);
+        } else {
+            sib_scale = NULL;
+        }
         break;
     default:
         tacc_assert(ASSERT_ICE, 0, "form_reg as sib operand");

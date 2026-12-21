@@ -828,6 +828,14 @@ uint32_t tacc_asm_stmt_get_i32(struct tacc_asm_statement *stmt, size_t index) {
     return entry->content->extra.imm32;
 }
 
+tacc_bool tacc_asm_stmt_is_symbol(struct tacc_asm_statement *stmt,
+                                  size_t index) {
+    struct tacc_asm_statement_part_list_entry *entry;
+
+    entry = tacc_asm_statement_part_list_get(stmt->parts, index);
+    return entry->content->kind == ASMPART_SYMBOL;
+}
+
 struct tacc_asm_symbol *
 tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, size_t index) {
     struct tacc_asm_statement_part_list_entry *entry;

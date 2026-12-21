@@ -237,6 +237,12 @@ void tacc_asm_stmt_swap_operands(struct tacc_asm_statement *stmt,
  */
 struct tacc_asm_symbol *
 tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, size_t index);
+/*
+ * If the parsed subform located at the given index originated from an
+ * expression, return true.
+ */
+tacc_bool tacc_asm_stmt_is_symbol(struct tacc_asm_statement *stmt,
+                                  size_t index);
 
 /* Output a byte into the currently selected output section. */
 void tacc_asm_out8(struct tacc_asm_state *state, uint8_t data);
