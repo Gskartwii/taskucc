@@ -949,6 +949,10 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, "r14b", "r14w", "r14d", "r14", "xmm14", 14);
     tacc_target_asm_init_regs(
         matcher, "r15b", "r15w", "r15d", "r15", "xmm15", 15);
+    tacc_asm_form(matcher, "@reg8", "%% ah %d %d", FORM_REG, 16);
+    tacc_asm_form(matcher, "@reg8", "%% ch %d %d", FORM_REG, 17);
+    tacc_asm_form(matcher, "@reg8", "%% dh %d %d", FORM_REG, 18);
+    tacc_asm_form(matcher, "@reg8", "%% bh %d %d", FORM_REG, 19);
 
     tacc_asm_form(matcher, "@sib", "%d %e(%?)", SIB_BASE, 0, "@reg64");
     tacc_asm_form(matcher, "@sib", "%d %e(%?)", SIB_BASE_32, 0, "@reg32");
