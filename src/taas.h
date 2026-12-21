@@ -181,6 +181,24 @@ struct tacc_asm_statement {
     struct tacc_asm_statement_part_list *parts;
 };
 
+/* The state of a numeric label. */
+struct tacc_asm_label_state {
+    /* The name of the numeric label (1:, 2:, etc.) */
+    uint32_t symbol_index;
+    /* The latest claimed index for this numeric label. */
+    uint32_t claimed;
+};
+
+DECL_DYNHASH_OVER_U32(tacc_asm_label_state_map,
+                      tacc_asm_label_state_map_entry,
+                      struct tacc_asm_label_state *,
+                      tacc_asm_label_state_map_new,
+                      tacc_asm_label_state_map_init,
+                      tacc_asm_label_state_map_get,
+                      tacc_asm_label_state_map_insert,
+                      tacc_asm_label_state_map_fill_count,
+                      tacc_asm_label_state_map_free)
+
 /* State of the assembler. */
 struct tacc_asm_state {
     /* The elf file being built. */
@@ -189,6 +207,8 @@ struct tacc_asm_state {
     struct tacc_elf_section *current_section;
     /* The matcher that controls parsing. */
     struct tacc_asm_matcher *matcher;
+    /* The state of label numeric labels. */
+    struct tacc_asm_label_state_map *numeric_labels;
 };
 
 /*
@@ -220,6 +240,15 @@ tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, size_t index);
 
 /* Output a byte into the currently selected output section. */
 void tacc_asm_out8(struct tacc_asm_state *state, uint8_t data);
+
+/*
+ * Output a relocation that modifies data in the current section, at the cursor
+ * location, targeting the named symbol. `adjustment` is added to the addend.
+ */
+void tacc_asm_emit_reloc_a(struct tacc_asm_state *state,
+                           struct tacc_asm_symbol *symbol,
+                           int32_t adjustment,
+                           uint8_t reloc_type);
 
 struct tacc_asm_statement *tacc_asm_statement_new(void);
 void tacc_asm_statement_free(struct tacc_asm_statement *statement);

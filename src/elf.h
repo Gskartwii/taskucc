@@ -66,14 +66,8 @@ enum tacc_elf_symbol_type {
 
 /* A symbol defined within an ELF section. */
 struct tacc_elf_symbol {
-    /* The name of the symbol, as named in the asm source code. */
+    /* The name of the symbol to be output into the ELF file. */
     struct tacc_string *name;
-
-    /*
-     * The name of the symbol, for output into the ELF file, or NULL if the
-     * output name is the same as the source name.
-     */
-    struct tacc_string *output_name;
 
     /* The index of the section containing this symbol. */
     uint32_t section_index;
@@ -103,15 +97,37 @@ struct tacc_elf_symbol {
     tacc_bool def_found;
 };
 
+/*
+ * A relocation entry modifying, marking that a given symbol's place should be
+ * taken into consideration when linking.
+ */
+struct tacc_elf_relocation {
+    /*
+     * Offset at which data should be fixed up, as bytes from the beginning of
+     * the related section.
+     */
+    uint32_t modified_offset;
+
+    /* The relocation type identifier. */
+    uint8_t reloc_type;
+
+    /* Symbol from whose address the fixup is derived. */
+    struct tacc_elf_symbol *symbol;
+
+    /*
+     * For RELA relocations, the addend encoded into the relocation entry.
+     * For REL relocations, this is NULL; the addend is instead encoded in the
+     * bytes of the data that will be fixed up.
+     */
+    struct tacc_u64 *addend;
+};
+
 /* An ELF section. */
 struct tacc_elf_section {
     /* The content of the section. */
     struct tacc_buf *content;
-    /*
-     * The section holding relocation data for this section, or NULL if this
-     * section has nothing relocatable. Borrowed.
-     */
-    struct tacc_elf_section *relocation_section;
+    /* List of relocation data for this section. */
+    struct tacc_elf_relocation_list *relocations;
     /* The name of this section. */
     struct tacc_string *name;
     /*
@@ -178,6 +194,17 @@ DECL_DYNARRAY_OVER(tacc_elf_symbol_list,
                    tacc_elf_symbol_list_len,
                    tacc_elf_symbol_list_free)
 
+DECL_DYNARRAY_OVER(tacc_elf_relocation_list,
+                   tacc_elf_relocation_list_entry,
+                   struct tacc_elf_relocation *,
+                   tacc_elf_relocation_list_new,
+                   tacc_elf_relocation_list_init,
+                   tacc_elf_relocation_list_get,
+                   tacc_elf_relocation_list_push,
+                   tacc_elf_relocation_list_pop,
+                   tacc_elf_relocation_list_len,
+                   tacc_elf_relocation_list_free)
+
 /* An ELF object file. */
 struct tacc_elf {
     /* The sections of the ELF object. */
@@ -210,6 +237,7 @@ struct tacc_elf {
 };
 
 struct tacc_elf *tacc_elf_new(void);
+struct tacc_elf_relocation *tacc_elf_relocation_new(void);
 /*
  * Create a new section with a given name, and insert it into the section list.
  * Return a borrowed reference to the new section.
@@ -226,6 +254,7 @@ void tacc_elf_init_sections(struct tacc_elf *elf);
  */
 void tacc_elf_serialize(struct tacc_elf *elf, FILE *out);
 void tacc_elf_section_free(struct tacc_elf_section *section);
+void tacc_elf_relocation_free(struct tacc_elf_relocation *relocation);
 void tacc_elf_free(struct tacc_elf *elf);
 
 #endif

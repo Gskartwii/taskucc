@@ -61,6 +61,32 @@ uint8_t tacc_hex_to_dec(char hex) {
     return 0;
 }
 
+tacc_bool tacc_str_try_parse_num(char *str, char *end, uint32_t *val_out) {
+    char *position;
+    char ch;
+    uint32_t parsed;
+
+    if (str == end) {
+        return 0;
+    }
+
+    position = str;
+    parsed = 0;
+
+    while (1) {
+        if (position == end) {
+            *val_out = parsed;
+            return 1;
+        }
+        ch = *position;
+        position = position + 1;
+        if (ch < '0' || ch > '9') {
+            return 0;
+        }
+        parsed = 10 * parsed + (uint32_t) (ch - '0');
+    }
+}
+
 size_t tacc_sizeadj(size_t count, size_t size) {
 #ifdef __M2__
     return count * size;

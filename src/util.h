@@ -44,6 +44,11 @@ void *tacc_malloc(size_t sz);
 void tacc_free(void *allocation);
 /* Convert a hexadecimal character to its integer value, from 0 to 15. */
 uint8_t tacc_hex_to_dec(char hex);
+/*
+ * Try to parse a string slice as an unsigned integer, returning 1 on success.
+ * Overflow is not checked.
+ */
+tacc_bool tacc_str_try_parse_num(char *str, char *end, uint32_t *val_out);
 /* Compute a pointer offset for use with M2-Planet. */
 size_t tacc_sizeadj(size_t count, size_t size);
 /* If the two strings have the same content, returns true. */

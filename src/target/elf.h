@@ -26,5 +26,7 @@ void tacc_target_elf_output_xword(struct tacc_buf *buf, uint32_t xword);
  * Emit an ElfN_Off value into the buffer, possibly zero-extended from offset.
  */
 void tacc_target_elf_output_off(struct tacc_buf *buf, uint32_t offset);
+/* If the target machine uses RELA relocations, returns true. */
+tacc_bool tacc_target_elf_is_rela(void);
 
 #endif

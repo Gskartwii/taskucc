@@ -1,6 +1,7 @@
 #include "elf.h"
 #include "dynhash.h"
 #include "dynstring.h"
+#include "soft_u64.h"
 #include "target/elf.h"
 
 static void tacc_elf_symbol_free(struct tacc_elf_symbol *symbol);
@@ -28,6 +29,18 @@ MK_DYNARRAY_OVER(tacc_elf_symbol_list,
                  tacc_elf_symbol_list_len,
                  tacc_elf_symbol_free,
                  tacc_elf_symbol_list_free)
+
+MK_DYNARRAY_OVER(tacc_elf_relocation_list,
+                 tacc_elf_relocation_list_entry,
+                 struct tacc_elf_relocation *,
+                 tacc_elf_relocation_list_new,
+                 tacc_elf_relocation_list_init,
+                 tacc_elf_relocation_list_get,
+                 tacc_elf_relocation_list_push,
+                 tacc_elf_relocation_list_pop,
+                 tacc_elf_relocation_list_len,
+                 tacc_elf_relocation_free,
+                 tacc_elf_relocation_list_free)
 
 MK_DYNHASH_OVER(tacc_elf_symbol_map,
                 name->string,
@@ -65,7 +78,7 @@ static struct tacc_elf_section *tacc_elf_section_new(void) {
     section->name = NULL;
     section->alignment = 0;
     section->content = tacc_buf_new();
-    section->relocation_section = NULL;
+    section->relocations = NULL;
     section->type = SHT_NULL;
     section->flags = 0;
     section->entity_size = 0;
@@ -73,6 +86,18 @@ static struct tacc_elf_section *tacc_elf_section_new(void) {
     section->info = 0;
 
     return section;
+}
+
+struct tacc_elf_relocation *tacc_elf_relocation_new(void) {
+    struct tacc_elf_relocation *relocation;
+
+    relocation = tacc_malloc(sizeof(struct tacc_elf_relocation));
+    relocation->addend = NULL;
+    relocation->modified_offset = 0;
+    relocation->reloc_type = 0;
+    relocation->symbol = NULL;
+
+    return relocation;
 }
 
 struct tacc_elf_section *tacc_elf_new_section(struct tacc_elf *elf,
@@ -151,7 +176,6 @@ static struct tacc_elf_symbol *tacc_elf_symbol_new(void) {
     symbol->ty = STT_NOTYPE;
     symbol->def_found = 0;
     symbol->name = NULL;
-    symbol->output_name = NULL;
     symbol->section_index = 0;
     symbol->section_offset = 0;
     symbol->symbol_index = 0;
@@ -161,9 +185,6 @@ static struct tacc_elf_symbol *tacc_elf_symbol_new(void) {
 }
 
 static void tacc_elf_symbol_free(struct tacc_elf_symbol *symbol) {
-    if (symbol->output_name != NULL) {
-        tacc_dynstring_free(symbol->output_name);
-    }
     tacc_dynstring_free(symbol->name);
     tacc_free(symbol);
 }
@@ -300,14 +321,8 @@ static void tacc_elf_symtab_serialize(struct tacc_elf *elf) {
         }
 
         name_offset = (uint32_t) (tacc_buf_len(strtab->content));
-        if (entry->content->output_name != NULL) {
-            tacc_buf_push_str(
-                strtab->content,
-                tacc_dynstring_as_str(entry->content->output_name));
-        } else {
-            tacc_buf_push_str(strtab->content,
-                              tacc_dynstring_as_str(entry->content->name));
-        }
+        tacc_buf_push_str(strtab->content,
+                          tacc_dynstring_as_str(entry->content->name));
         tacc_buf_w32(symtab->content, name_offset);
 
         st_info =
@@ -334,6 +349,94 @@ static void tacc_elf_symtab_serialize(struct tacc_elf *elf) {
     }
 }
 
+static void tacc_elf_relocs_serialize(struct tacc_elf *elf) {
+    struct tacc_elf_section_list_entry *section_entry;
+    struct tacc_elf_section *section;
+    struct tacc_elf_relocation_list_entry *reloc_entry;
+    struct tacc_elf_section *reloc_section;
+    struct tacc_elf_relocation_list *relocs;
+    struct tacc_string *reloc_section_name;
+    tacc_bool is_rela;
+    tacc_bool is_32;
+    size_t i;
+    size_t j;
+
+    is_rela = tacc_target_elf_is_rela();
+    is_32 = tacc_target_elf_is_32();
+
+    for (i = 0; i < tacc_elf_section_list_len(elf->sections); i = i + 1) {
+        section_entry = tacc_elf_section_list_get(elf->sections, i);
+        section = section_entry->content;
+        /* we will be mutating elf->sections, which invalidates section_entry */
+        section_entry = NULL;
+
+        relocs = section->relocations;
+        if (relocs == NULL) {
+            continue;
+        }
+        reloc_section_name = tacc_dynstring_new();
+        if (is_rela) {
+            tacc_dynstring_concat(reloc_section_name, ".rela");
+        } else {
+            tacc_dynstring_concat(reloc_section_name, ".rel");
+        }
+        tacc_dynstring_join(reloc_section_name, section->name);
+        /* mutates elf->sections, but that's okay */
+        reloc_section = tacc_elf_new_section(
+            elf, tacc_dynstring_as_str(reloc_section_name));
+        reloc_section->info = section->section_index;
+        reloc_section->link = elf->symtab->section_index;
+        if (is_rela) {
+            reloc_section->type = SHT_RELA;
+            if (is_32) {
+                reloc_section->entity_size = 12;
+            } else {
+                reloc_section->entity_size = 24;
+            }
+        } else {
+            reloc_section->type = SHT_REL;
+            if (is_32) {
+                reloc_section->entity_size = 8;
+            } else {
+                reloc_section->entity_size = 16;
+            }
+        }
+        tacc_dynstring_free(reloc_section_name);
+        reloc_section_name = NULL;
+
+        for (j = 0; j < tacc_elf_relocation_list_len(relocs); j = j + 1) {
+            reloc_entry = tacc_elf_relocation_list_get(relocs, j);
+            tacc_target_elf_output_addr(reloc_section->content,
+                                        reloc_entry->content->modified_offset);
+            if (is_32) {
+                tacc_buf_w32(
+                    reloc_section->content,
+                    reloc_entry->content->reloc_type |
+                        (reloc_entry->content->symbol->symbol_index << 8));
+            } else {
+                tacc_buf_w32(reloc_section->content,
+                             reloc_entry->content->reloc_type);
+                tacc_buf_w32(reloc_section->content,
+                             reloc_entry->content->symbol->symbol_index);
+            }
+            if (is_rela) {
+                tacc_assert(ASSERT_ICE,
+                            reloc_entry->content->addend != NULL,
+                            "need addend for RELA relocation output");
+                if (is_32) {
+                    tacc_buf_w32(reloc_section->content,
+                                 reloc_entry->content->addend->low);
+                } else {
+                    tacc_buf_w32(reloc_section->content,
+                                 reloc_entry->content->addend->low);
+                    tacc_buf_w32(reloc_section->content,
+                                 reloc_entry->content->addend->high);
+                }
+            }
+        }
+    }
+}
+
 void tacc_elf_serialize(struct tacc_elf *elf, FILE *out) {
     struct tacc_buf *buf;
     struct tacc_buf *header;
@@ -346,6 +449,7 @@ void tacc_elf_serialize(struct tacc_elf *elf, FILE *out) {
 
     tacc_elf_symtab_finalize(elf);
     tacc_elf_symtab_serialize(elf);
+    tacc_elf_relocs_serialize(elf);
 
     elf->shstrtab = tacc_elf_new_section(elf, ".shstrtab");
     elf->shstrtab->type = SHT_STRTAB;
@@ -461,7 +565,18 @@ void tacc_elf_free(struct tacc_elf *elf) {
 }
 
 void tacc_elf_section_free(struct tacc_elf_section *section) {
+    if (section->relocations != NULL) {
+        tacc_elf_relocation_list_free(section->relocations);
+        tacc_free(section->relocations);
+    }
     tacc_buf_free(section->content);
     tacc_dynstring_free(section->name);
     tacc_free(section);
+}
+
+void tacc_elf_relocation_free(struct tacc_elf_relocation *relocation) {
+    if (relocation->addend != NULL) {
+        tacc_free(relocation->addend);
+    }
+    tacc_free(relocation);
 }

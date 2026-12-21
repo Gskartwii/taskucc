@@ -214,6 +214,87 @@ static struct tacc_string *tacc_asm_try_parse_key(struct tacc_file_iter *iter) {
     return result;
 }
 
+MK_DYNHASH_OVER_U32(tacc_asm_label_state_map,
+                    symbol_index,
+                    tacc_asm_label_state_map_entry,
+                    struct tacc_asm_label_state *,
+                    tacc_asm_label_state_map_new,
+                    tacc_asm_label_state_map_init,
+                    tacc_asm_label_state_map_get,
+                    tacc_asm_label_state_map_insert,
+                    tacc_asm_label_state_map_fill_count,
+                    tacc_free,
+                    tacc_asm_label_state_map_free)
+
+static uint32_t tacc_asm_numbered_label_index(struct tacc_asm_state *state,
+                                              uint32_t symbol_index) {
+    struct tacc_asm_label_state_map_entry *entry;
+    entry = tacc_asm_label_state_map_get(state->numeric_labels, symbol_index);
+    if (entry == NULL) {
+        return 0;
+    }
+    return entry->content->claimed;
+}
+
+static void tacc_asm_numbered_label_claim(struct tacc_asm_state *state,
+                                          uint32_t symbol_index,
+                                          uint32_t index) {
+    struct tacc_asm_label_state_map_entry *entry;
+    struct tacc_asm_label_state *new_state;
+
+    entry = tacc_asm_label_state_map_get(state->numeric_labels, symbol_index);
+    if (entry != NULL) {
+        entry->content->claimed = index;
+    }
+    new_state = tacc_malloc(sizeof(struct tacc_asm_label_state));
+    new_state->claimed = index;
+    new_state->symbol_index = symbol_index;
+    tacc_asm_label_state_map_insert(state->numeric_labels, new_state);
+}
+
+static struct tacc_elf_symbol *tacc_asm_resolve_symbol(
+    struct tacc_asm_state *state, char *name, tacc_bool is_def) {
+    uint32_t parsed_num;
+    uint32_t local_index;
+    char *name_pos;
+    struct tacc_string *constructed_name;
+    struct tacc_elf_symbol *symbol;
+
+    if (is_def) {
+        if (tacc_str_try_parse_num(name, name + strlen(name), &parsed_num)) {
+            local_index = tacc_asm_numbered_label_index(state, parsed_num) + 1;
+            constructed_name = tacc_dynstring_new();
+            tacc_asm_numbered_label_claim(state, parsed_num, local_index);
+            tacc_dynstring_printf(
+                constructed_name, ".L%u\002%u", parsed_num, local_index);
+            symbol = tacc_elf_symbol_get(
+                state->elf, tacc_dynstring_as_str(constructed_name));
+            tacc_dynstring_free(constructed_name);
+            return symbol;
+        }
+        /* non-eumeric label */
+        return tacc_elf_symbol_get(state->elf, name);
+    }
+    name_pos = name + strlen(name) - 1;
+    if (*name_pos != 'b' && *name_pos != 'f') {
+        return tacc_elf_symbol_get(state->elf, name);
+    }
+    if (!tacc_str_try_parse_num(name, name_pos, &parsed_num)) {
+        return tacc_elf_symbol_get(state->elf, name);
+    }
+    local_index = tacc_asm_numbered_label_index(state, parsed_num);
+    if (*name_pos == 'f') {
+        local_index = local_index + 1;
+    }
+    constructed_name = tacc_dynstring_new();
+    tacc_dynstring_printf(
+        constructed_name, ".L%u\002%u", parsed_num, local_index);
+    symbol = tacc_elf_symbol_get(state->elf,
+                                 tacc_dynstring_as_str(constructed_name));
+    tacc_dynstring_free(constructed_name);
+    return symbol;
+}
+
 static struct tacc_string *tacc_asm_find_key(struct tacc_asm_state *state,
                                              struct tacc_file_iter *iter) {
     struct tacc_string *maybe_key;
@@ -231,8 +312,12 @@ static struct tacc_string *tacc_asm_find_key(struct tacc_asm_state *state,
 
         tacc_file_iter_eat_ws_no_newlines(iter);
         if (tacc_file_iter_accept_ch(iter, ':')) {
-            symbol = tacc_elf_symbol_get(state->elf,
-                                         tacc_dynstring_as_str(maybe_key));
+            symbol = tacc_asm_resolve_symbol(
+                state, tacc_dynstring_as_str(maybe_key), 1);
+            tacc_assert(ASSERT_DIAG,
+                        !symbol->def_found,
+                        "redefinition of symbol %s",
+                        tacc_dynstring_as_str(maybe_key));
             symbol->def_found = 1;
             symbol->section_index = state->current_section->section_index;
             symbol->section_offset =
@@ -262,6 +347,7 @@ static struct tacc_asm_state *tacc_asm_state_new(void) {
     state->matcher = tacc_asm_matcher_new();
     tacc_elf_init_sections(state->elf);
     state->current_section = state->elf->text;
+    state->numeric_labels = tacc_asm_label_state_map_new(64);
 
     return state;
 }
@@ -367,6 +453,14 @@ tacc_asm_parse_number(struct tacc_file_iter *iter) {
     }
     intscan(iter, base, limit, num);
     tacc_free(limit);
+    if (!tacc_file_iter_is_eof(iter)) {
+        if (tacc_file_iter_peek_ch(iter) == 'b' ||
+            tacc_file_iter_peek_ch(iter) == 'f') {
+            /* retry parsing as symbol name */
+            tacc_free(num);
+            return NULL;
+        }
+    }
 
     symbol = tacc_malloc(sizeof(struct tacc_asm_symbol));
     symbol->name = NULL;
@@ -439,7 +533,11 @@ static struct tacc_asm_symbol *tacc_asm_match_unary(
         return out_symbol;
     }
     if (next >= '0' && next <= '9') {
-        return tacc_asm_parse_number(iter);
+        out_symbol = tacc_asm_parse_number(iter);
+        if (out_symbol != NULL) {
+            return out_symbol;
+        }
+        iter->src = saved_src;
     }
     return tacc_asm_parse_label_ref(iter);
 }
@@ -780,11 +878,36 @@ static void tacc_asm_state_free(struct tacc_asm_state *state) {
     tacc_asm_matcher_free(state->matcher);
     state->current_section = NULL;
     tacc_elf_free(state->elf);
+    tacc_asm_label_state_map_free(state->numeric_labels);
+    tacc_free(state->numeric_labels);
     tacc_free(state);
 }
 
 void tacc_asm_out8(struct tacc_asm_state *state, uint8_t data) {
     tacc_buf_w8(state->current_section->content, data);
+}
+
+void tacc_asm_emit_reloc_a(struct tacc_asm_state *state,
+                           struct tacc_asm_symbol *symbol,
+                           int32_t adjustment,
+                           uint8_t reloc_type) {
+    struct tacc_elf_symbol *sym;
+    struct tacc_elf_relocation *reloc;
+
+    sym =
+        tacc_asm_resolve_symbol(state, tacc_dynstring_as_str(symbol->name), 0);
+    reloc = tacc_elf_relocation_new();
+    reloc->symbol = sym;
+    reloc->reloc_type = reloc_type;
+    reloc->addend = tacc_u64_new();
+    reloc->modified_offset =
+        (uint32_t) tacc_buf_len(state->current_section->content);
+    tacc_u64_add_s32(reloc->addend, symbol->offset, adjustment);
+
+    if (state->current_section->relocations == NULL) {
+        state->current_section->relocations = tacc_elf_relocation_list_new();
+    }
+    tacc_elf_relocation_list_push(state->current_section->relocations, reloc);
 }
 
 void taas_assemble(struct tacc_file *in_file, FILE *out_file) {

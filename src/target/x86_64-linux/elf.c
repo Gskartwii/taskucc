@@ -2,6 +2,8 @@
 
 tacc_bool tacc_target_elf_is_32(void) { return 0; }
 
+tacc_bool tacc_target_elf_is_rela(void) { return 1; }
+
 uint8_t tacc_target_elf_abiversion(void) { return 0; }
 
 uint16_t tacc_target_elf_machine(void) { return 0x3E; }

@@ -22,6 +22,7 @@ enum tacc_target_asm_stmt {
     INSTR_PUSH_IMM,
     INSTR_TEST_REG,
     INSTR_TEST_IMM,
+    INSTR_JUMP_CC
 };
 
 enum tacc_target_asm_width {
@@ -261,6 +262,18 @@ static void tacc_target_asm_out_le(struct tacc_asm_state *state,
         tacc_assert(ASSERT_ICE, 0, "bad width");
         break;
     }
+}
+
+static void tacc_target_asm_emit_pcrel32(struct tacc_asm_state *state,
+                                         struct tacc_asm_symbol *symbol) {
+    tacc_assert(ASSERT_DIAG,
+                symbol->name != NULL,
+                "pc-relative relocation without target");
+    tacc_asm_emit_reloc_a(state, symbol, -4, 2 /* R_X86_64_PC32 */);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
 }
 
 static void tacc_target_asm_emit_sib_r(uint32_t width,
@@ -646,6 +659,11 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         break;
     case INSTR_TEST_IMM:
         tacc_target_asm_emit_imm_r_sib(stmt, state, 0xF6, 1);
+        break;
+    case INSTR_JUMP_CC:
+        tacc_asm_out8(state, 0x0F);
+        tacc_asm_out8(state, 0x80 | (tacc_asm_stmt_get_i32(stmt, 1) & 0xFF));
+        tacc_target_asm_emit_pcrel32(state, tacc_asm_stmt_get_symbol(stmt, 2));
         break;
     default:
         tacc_assert(ASSERT_ICE, 0, "I don't know this instruction...");
@@ -1049,4 +1067,6 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                            "@reg16");
     tacc_asm_form(matcher, "pushq", "%d %d $ %E", INSTR_PUSH_IMM, ASM_WIDTH_Q);
     tacc_asm_form(matcher, "pushw", "%d %d $ %E", INSTR_PUSH_IMM, ASM_WIDTH_W);
+
+    tacc_asm_form(matcher, "je", "%d %d %E", INSTR_JUMP_CC, 4);
 }
