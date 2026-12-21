@@ -56,7 +56,9 @@ in
         '';
 
         # LSAN breaks under qemu-user
-        env = lib.optionalAttrs stdenv.buildPlatform.isRiscV {
+        env = {
+          TACC_TARGET = stdenv.hostPlatform.system;
+        } // lib.optionalAttrs stdenv.buildPlatform.isRiscV {
           ASAN_OPTIONS = "detect_leaks=0";
         };
       };

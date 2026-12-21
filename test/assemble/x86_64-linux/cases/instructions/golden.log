@@ -1,0 +1,46 @@
+
+
+Disassembly of section .text:
+
+<.text>:
+	88 e0                	mov    %ah,%al
+	40 88 e8             	mov    %bpl,%al
+	45 88 fe             	mov    %r15b,%r14b
+	66 89 c5             	mov    %ax,%bp
+	89 c5                	mov    %eax,%ebp
+	48 89 c5             	mov    %rax,%rbp
+	48 89 c4             	mov    %rax,%rsp
+	48 89 84 24 04 00 00 	mov    %rax,0x4(%rsp)
+	00 
+	48 89 85 08 00 00 00 	mov    %rax,0x8(%rbp)
+	48 89 84 8d 0c 00 00 	mov    %rax,0xc(%rbp,%rcx,4)
+	00 
+	48 89 82 04 00 00 00 	mov    %rax,0x4(%rdx)
+	48 89 82 08 00 00 00 	mov    %rax,0x8(%rdx)
+	48 89 84 8a 0c 00 00 	mov    %rax,0xc(%rdx,%rcx,4)
+	00 
+	48 89 84 8d 00 00 00 	mov    %rax,0x0(%rbp,%rcx,4)
+	00 
+	48 89 84 0d 00 00 00 	mov    %rax,0x0(%rbp,%rcx,1)
+	00 
+	48 89 04 8c          	mov    %rax,(%rsp,%rcx,4)
+	48 89 04 0c          	mov    %rax,(%rsp,%rcx,1)
+	48 89 04 8a          	mov    %rax,(%rdx,%rcx,4)
+	48 89 04 0a          	mov    %rax,(%rdx,%rcx,1)
+	48 8b 84 24 04 00 00 	mov    0x4(%rsp),%rax
+	00 
+	48 8b 85 08 00 00 00 	mov    0x8(%rbp),%rax
+	48 8b 84 8d 0c 00 00 	mov    0xc(%rbp,%rcx,4),%rax
+	00 
+	48 8b 84 8d 00 00 00 	mov    0x0(%rbp,%rcx,4),%rax
+	00 
+	48 8b 84 0d 00 00 00 	mov    0x0(%rbp,%rcx,1),%rax
+	00 
+	b8 00 00 00 00       	mov    $0x0,%eax
+	b8 00 00 00 00       	mov    $0x0,%eax
+	66 b8 00 00          	mov    $0x0,%ax
+	b0 00                	mov    $0x0,%al
+	b8 01 00 00 00       	mov    $0x1,%eax
+	b8 01 00 00 00       	mov    $0x1,%eax
+	66 b8 01 00          	mov    $0x1,%ax
+	b0 01                	mov    $0x1,%al
