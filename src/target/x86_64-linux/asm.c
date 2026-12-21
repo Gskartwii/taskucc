@@ -514,7 +514,7 @@ static void tacc_target_asm_emit_modrm(struct tacc_asm_statement *stmt,
         tacc_target_asm_emit_rr(width,
                                 tacc_asm_stmt_get_reg(from_op),
                                 tacc_asm_stmt_get_reg(to_op),
-                                base_op,
+                                op,
                                 rex,
                                 state);
     } else if (tacc_asm_stmt_is_sib(from_op)) {
