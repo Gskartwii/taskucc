@@ -405,6 +405,16 @@ static void tacc_target_asm_emit_sib_r(uint32_t width,
     tacc_target_asm_emit_mem_op(rex, rm_op, reg, base_op, state);
 }
 
+static uint8_t tacc_target_asm_rex_or_66(uint32_t width,
+                                         struct tacc_asm_state *state) {
+    if (width == ASM_WIDTH_W) {
+        tacc_asm_out8(state, 0x66);
+    } else if (width == ASM_WIDTH_Q) {
+        return 0x48;
+    }
+    return 0;
+}
+
 static void tacc_target_asm_emit_modrm(struct tacc_asm_statement *stmt,
                                        uint8_t base_op,
                                        struct tacc_asm_state *state) {
@@ -422,11 +432,7 @@ static void tacc_target_asm_emit_modrm(struct tacc_asm_statement *stmt,
     if (width == ASM_WIDTH_B) {
         op = base_op;
     } else {
-        if (width == ASM_WIDTH_W) {
-            tacc_asm_out8(state, 0x66);
-        } else if (width != ASM_WIDTH_L) {
-            rex = rex | 0x48;
-        }
+        rex = tacc_target_asm_rex_or_66(width, state);
         op = base_op | 1;
     }
 
@@ -563,14 +569,14 @@ static void tacc_target_asm_emit_push_reg(struct tacc_asm_statement *stmt,
 
     width = tacc_asm_stmt_get_i32(stmt, 1);
     operand = tacc_asm_stmt_get_sub(stmt, 2);
-    if (tacc_asm_stmt_is_sib(operand)) {
-        tacc_target_asm_emit_sib_r(width, operand, 6, 0xFF, ASM_WIDTH_Q, state);
-        return;
-    }
-    pushed_reg = tacc_asm_stmt_get_reg(operand);
     if (width == 16) {
         tacc_asm_out8(state, 0x66);
     }
+    if (tacc_asm_stmt_is_sib(operand)) {
+        tacc_target_asm_emit_sib_r(width, operand, 6, 0xFF, 0, state);
+        return;
+    }
+    pushed_reg = tacc_asm_stmt_get_reg(operand);
     if (tacc_target_asm_reg_needs_rex(pushed_reg)) {
         tacc_asm_out8(state, 0x41);
     }
@@ -620,7 +626,7 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
             tacc_asm_stmt_get_sub(stmt, 2),
             (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 3)),
             0x8D,
-            ASM_WIDTH_L,
+            tacc_target_asm_rex_or_66(tacc_asm_stmt_get_i32(stmt, 1), state),
             state);
         break;
     case INSTR_MOV_IMM:

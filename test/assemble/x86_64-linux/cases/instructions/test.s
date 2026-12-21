@@ -30,3 +30,17 @@ movq $1, %rax
 movl $1, %eax
 movw $1, %ax
 movb $1, %al
+
+leaq (%rbp), %rax
+leaq (%ebp), %rax
+leal (%rbp), %eax
+leal (%ebp), %eax
+leaw (%rbp), %ax
+leaw (%ebp), %ax
+
+pushq %rax
+pushw %ax
+pushq (%rax)
+pushw (%rax)
+pushq $0x300
+pushw $0x300

@@ -44,3 +44,17 @@ Disassembly of section .text:
 	b8 01 00 00 00       	mov    $0x1,%eax
 	66 b8 01 00          	mov    $0x1,%ax
 	b0 01                	mov    $0x1,%al
+	48 8d 85 00 00 00 00 	lea    0x0(%rbp),%rax
+	67 48 8d 85 00 00 00 	lea    0x0(%ebp),%rax
+	00 
+	8d 85 00 00 00 00    	lea    0x0(%rbp),%eax
+	67 8d 85 00 00 00 00 	lea    0x0(%ebp),%eax
+	66 8d 85 00 00 00 00 	lea    0x0(%rbp),%ax
+	66 67 8d 85 00 00 00 	lea    0x0(%ebp),%ax
+	00 
+	50                   	push   %rax
+	66 50                	push   %ax
+	ff 30                	push   (%rax)
+	66 ff 30             	pushw  (%rax)
+	68 00 03 00 00       	push   $0x300
+	66 68 00 03          	pushw  $0x300
