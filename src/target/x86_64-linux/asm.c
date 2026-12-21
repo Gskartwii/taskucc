@@ -127,11 +127,6 @@ enum tacc_target_asm_reg {
     ASM_REG_BH,
 };
 
-static const char *tacc_target_asm_reg_names_8_all[] = {
-    "al",   "cl",   "dl",   "bl",   "spl",  "bpl",  "sil", "dil", "r8b", "r9b",
-    "r10b", "r11b", "r12b", "r13b", "r14b", "r15b", "ah",  "ch",  "dh",  "bh",
-};
-
 static tacc_bool tacc_target_asm_reg8_is_high(uint32_t reg_id) {
     return reg_id >= ASM_REG_AH && reg_id <= ASM_REG_BH;
 }
@@ -141,82 +136,6 @@ static tacc_bool tacc_target_asm_reg_needs_rex_r8(uint32_t reg_id) {
 static tacc_bool tacc_target_asm_reg_needs_rex(uint32_t reg_id) {
     return (reg_id >= ASM_REG_R8 && reg_id <= ASM_REG_R15);
 }
-
-static const char *tacc_target_asm_reg_names_16[] = {
-    "ax",
-    "cx",
-    "dx",
-    "bx",
-    "sp",
-    "bp",
-    "si",
-    "di",
-    "r8w",
-    "r9w",
-    "r10w",
-    "r11w",
-    "r12w",
-    "r13w",
-    "r14w",
-    "r15w",
-};
-
-static const char *tacc_target_asm_reg_names_32[] = {
-    "eax",
-    "ecx",
-    "edx",
-    "ebx",
-    "esp",
-    "ebp",
-    "esi",
-    "edi",
-    "r8d",
-    "r9d",
-    "r10d",
-    "r11d",
-    "r12d",
-    "r13d",
-    "r14d",
-    "r15d",
-};
-
-static const char *tacc_target_asm_reg_names_64[] = {
-    "rax",
-    "rcx",
-    "rdx",
-    "rbx",
-    "rsp",
-    "rbp",
-    "rsi",
-    "rdi",
-    "r8",
-    "r9",
-    "r10",
-    "r11",
-    "r12",
-    "r13",
-    "r14",
-    "r15",
-};
-
-static const char *tacc_target_asm_reg_names_xmm[] = {
-    "xmm0",
-    "xmm1",
-    "xmm2",
-    "xmm3",
-    "xmm4",
-    "xmm5",
-    "xmm6",
-    "xmm7",
-    "xmm8",
-    "xmm9",
-    "xmm10",
-    "xmm11",
-    "xmm12",
-    "xmm13",
-    "xmm14",
-    "xmm15",
-};
 
 static tacc_bool tacc_asm_stmt_is_reg(struct tacc_asm_statement *stmt) {
     return tacc_asm_stmt_get_i32(stmt, 0) == FORM_REG;
@@ -368,7 +287,8 @@ static void tacc_target_asm_emit_mem_op(uint8_t rex_in,
         sib_base =
             (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(rm_op, 2));
 
-        if (sib_base == ASM_REG_RBP || sib_base == ASM_REG_R13 || !is_zero_disp) {
+        if (sib_base == ASM_REG_RBP || sib_base == ASM_REG_R13 ||
+            !is_zero_disp) {
             mod = 2;
         } else if (is_zero_disp) {
             mod = 0;
@@ -992,46 +912,43 @@ static void tacc_target_asm_form_bwlq_sib_r(struct tacc_asm_matcher *matcher,
 #define GEN_BWLQS(base_name)                                              \
     base_name, base_name "b", base_name "w", base_name "l", base_name "q"
 
+static void tacc_target_asm_init_regs(struct tacc_asm_matcher *matcher,
+                                      char *name_8,
+                                      char *name_16,
+                                      char *name_32,
+                                      char *name_64,
+                                      char *name_xmm,
+                                      int i) {
+    tacc_asm_form(matcher, "@reg8", "%% %s %d %d", name_8, FORM_REG, i);
+    tacc_asm_form(matcher, "@reg16", "%% %s %d %d", name_16, FORM_REG, i);
+    tacc_asm_form(matcher, "@reg32", "%% %s %d %d", name_32, FORM_REG, i);
+    tacc_asm_form(matcher, "@reg64", "%% %s %d %d", name_64, FORM_REG, i);
+    tacc_asm_form(matcher, "@regxmm", "%% %s %d %d", name_xmm, FORM_REG, i);
+}
+
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
-    size_t i;
-
-    for (i = 0; i < 20; i = i + 1) {
-        tacc_asm_form(matcher,
-                      "@reg8",
-                      "%% %d %s %d",
-                      FORM_REG,
-                      tacc_target_asm_reg_names_8_all[i],
-                      i);
-
-        if (i >= 16) {
-            continue;
-        }
-
-        tacc_asm_form(matcher,
-                      "@reg16",
-                      "%% %d %s %d",
-                      FORM_REG,
-                      tacc_target_asm_reg_names_16[i],
-                      i);
-        tacc_asm_form(matcher,
-                      "@reg32",
-                      "%% %d %s %d",
-                      FORM_REG,
-                      tacc_target_asm_reg_names_32[i],
-                      i);
-        tacc_asm_form(matcher,
-                      "@reg64",
-                      "%% %d %s %d",
-                      FORM_REG,
-                      tacc_target_asm_reg_names_64[i],
-                      i);
-        tacc_asm_form(matcher,
-                      "@regxmm",
-                      "%% %d %s %d",
-                      FORM_REG,
-                      tacc_target_asm_reg_names_xmm[i],
-                      i);
-    }
+    tacc_target_asm_init_regs(matcher, "al", "ax", "eax", "rax", "xmm0", 0);
+    tacc_target_asm_init_regs(matcher, "cl", "cx", "ecx", "rcx", "xmm1", 1);
+    tacc_target_asm_init_regs(matcher, "dl", "dx", "edx", "rdx", "xmm2", 2);
+    tacc_target_asm_init_regs(matcher, "cl", "cx", "ecx", "rcx", "xmm3", 3);
+    tacc_target_asm_init_regs(matcher, "spl", "sp", "esp", "rsp", "xmm4", 4);
+    tacc_target_asm_init_regs(matcher, "bpl", "bp", "ebp", "rbp", "xmm5", 5);
+    tacc_target_asm_init_regs(matcher, "sil", "si", "esi", "rsi", "xmm6", 6);
+    tacc_target_asm_init_regs(matcher, "dil", "di", "edi", "rdi", "xmm7", 7);
+    tacc_target_asm_init_regs(matcher, "r8b", "r8w", "r8d", "r8", "xmm8", 8);
+    tacc_target_asm_init_regs(matcher, "r9b", "r9w", "r9d", "r9", "xmm9", 9);
+    tacc_target_asm_init_regs(
+        matcher, "r10b", "r10w", "r10d", "r10", "xmm10", 10);
+    tacc_target_asm_init_regs(
+        matcher, "r11b", "r11w", "r11d", "r11", "xmm11", 11);
+    tacc_target_asm_init_regs(
+        matcher, "r12b", "r12w", "r12d", "r12", "xmm12", 12);
+    tacc_target_asm_init_regs(
+        matcher, "r13b", "r13w", "r13d", "r13", "xmm13", 13);
+    tacc_target_asm_init_regs(
+        matcher, "r14b", "r14w", "r14d", "r14", "xmm14", 14);
+    tacc_target_asm_init_regs(
+        matcher, "r15b", "r15w", "r15d", "r15", "xmm15", 15);
 
     tacc_asm_form(matcher, "@sib", "%d %e(%?)", SIB_BASE, 0, "@reg64");
     tacc_asm_form(matcher, "@sib", "%d %e(%?)", SIB_BASE_32, 0, "@reg32");
