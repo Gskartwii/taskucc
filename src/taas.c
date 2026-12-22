@@ -470,6 +470,12 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
         tacc_asm_symbol_free(expr);
         return;
     }
+    if (!strcmp(".4byte", tacc_dynstring_as_str(key))) {
+        expr = tacc_asm_match_expr(iter, state);
+        tacc_target_asm_output_4byte(state, expr);
+        tacc_asm_symbol_free(expr);
+        return;
+    }
 
     tacc_assert(
         ASSERT_TODO, 0, "asm directive: %s", tacc_dynstring_as_str(key));

@@ -17,6 +17,12 @@ void tacc_target_asm_output_8byte(struct tacc_asm_state *state,
     TACC_UNUSED(sym);
     tacc_assert(ASSERT_TODO, 0, ".8byte");
 }
+void tacc_target_asm_output_4byte(struct tacc_asm_state *state,
+                                  struct tacc_asm_symbol *sym) {
+    TACC_UNUSED(state);
+    TACC_UNUSED(sym);
+    tacc_assert(ASSERT_TODO, 0, ".4byte");
+}
 
 tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
                                      struct tacc_asm_match_action *action,
