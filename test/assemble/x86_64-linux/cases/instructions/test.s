@@ -104,3 +104,12 @@ movswq (%rax), %rax
 
 movslq %eax, %rax
 movslq (%rax), %rax
+
+mulb %cl
+mulw %cx
+mull %ecx
+mulq %rcx
+imulb %cl
+imulw %cx
+imull %ecx
+imulq %rcx
