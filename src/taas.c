@@ -357,7 +357,9 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
                                      struct tacc_asm_state *state) {
     struct tacc_elf_symbol *symbol;
     struct tacc_string *sym_name;
+    struct tacc_string *sym_type;
     struct tacc_asm_symbol *expr;
+    size_t target;
 
     if (!strcmp(".data", tacc_dynstring_as_str(key))) {
         state->current_section = state->elf->data;
@@ -390,6 +392,59 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
             tacc_elf_symbol_get(state->elf, tacc_dynstring_as_str(sym_name));
         symbol->binding = STB_GLOBAL;
         tacc_dynstring_free(sym_name);
+        return;
+    }
+    if (!strcmp(".type", tacc_dynstring_as_str(key))) {
+        sym_name = tacc_asm_try_parse_key(iter);
+        tacc_assert(
+            ASSERT_DIAG, sym_name != NULL, ".type requires a symbol name");
+        symbol =
+            tacc_elf_symbol_get(state->elf, tacc_dynstring_as_str(sym_name));
+
+        tacc_file_iter_eat_ws_no_newlines(iter);
+        tacc_assert(ASSERT_DIAG,
+                    tacc_file_iter_accept_ch(iter, ','),
+                    "expected two operands for .type");
+        tacc_file_iter_eat_ws_no_newlines(iter);
+        tacc_assert(ASSERT_TODO,
+                    tacc_file_iter_accept_ch(iter, '%'),
+                    "non-% operand for .type");
+        tacc_file_iter_eat_ws_no_newlines(iter);
+        sym_type = tacc_asm_try_parse_key(iter);
+        if (!strcmp("function", sym_type->string)) {
+            symbol->ty = STT_FUNC;
+        } else if (!strcmp("object", sym_type->string)) {
+            symbol->ty = STT_OBJECT;
+        } else {
+            tacc_assert(ASSERT_DIAG,
+                        0,
+                        "unrecognized symbol type: %s",
+                        tacc_dynstring_as_str(sym_type));
+        }
+        tacc_dynstring_free(sym_name);
+        tacc_dynstring_free(sym_type);
+        return;
+    }
+    if (!strcmp(".p2align", tacc_dynstring_as_str(key))) {
+        expr = tacc_asm_match_expr(iter, state);
+        tacc_assert(ASSERT_DIAG,
+                    expr->name == NULL,
+                    ".p2align needs absolute alignment");
+        tacc_assert(ASSERT_DIAG,
+                    expr->offset->high == 0,
+                    ".p2align alignment too large");
+        tacc_assert(ASSERT_DIAG,
+                    expr->offset->low < 32,
+                    ".p2align alignment too large");
+        if (expr->offset->low > state->current_section->alignment) {
+            state->current_section->alignment = expr->offset->low;
+        }
+        target = tacc_align_up(tacc_buf_len(state->current_section->content),
+                               expr->offset->low);
+        while (tacc_buf_len(state->current_section->content) < target) {
+            tacc_asm_out8(state, 0);
+        }
+        tacc_asm_symbol_free(expr);
         return;
     }
 
