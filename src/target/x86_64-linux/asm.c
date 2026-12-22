@@ -1009,7 +1009,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_init_regs(matcher, "al", "ax", "eax", "rax", "xmm0", 0, 0);
     tacc_target_asm_init_regs(matcher, "cl", "cx", "ecx", "rcx", "xmm1", 1, 0);
     tacc_target_asm_init_regs(matcher, "dl", "dx", "edx", "rdx", "xmm2", 2, 0);
-    tacc_target_asm_init_regs(matcher, "cl", "cx", "ecx", "rcx", "xmm3", 3, 0);
+    tacc_target_asm_init_regs(matcher, "bl", "bx", "ebx", "rbx", "xmm3", 3, 0);
     tacc_target_asm_init_regs(
         matcher, "spl", "sp", "esp", "rsp", "xmm4", 4, ASM_REGFLAG_NEEDS_REX);
     tacc_target_asm_init_regs(
