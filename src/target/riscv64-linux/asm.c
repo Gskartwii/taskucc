@@ -1,4 +1,6 @@
 #include "target/asm.h"
+#include "soft_u64.h"
+#include "taas.h"
 
 struct tacc_asm_target *tacc_asm_target_new(void) {
     struct tacc_asm_target *target;
@@ -11,18 +13,61 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
     return target;
 }
 
+enum tacc_target_asm_encoding {
+    RISCVENC_S,
+    RISCVENC_R,
+    RISCVENC_I,
+    RISCVENC_U,
+    RISCVENC_J,
+    RISCVENC_B,
+};
+
+static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
+                                     uint32_t val) {
+    tacc_asm_out8(state, val & 0xFF);
+    tacc_asm_out8(state, (val >> 8) & 0xFF);
+    tacc_asm_out8(state, (val >> 16) & 0xFF);
+    tacc_asm_out8(state, (val >> 24) & 0xFF);
+}
+
 void tacc_target_asm_output_8byte(struct tacc_asm_state *state,
-                                  struct tacc_asm_symbol *sym) {
-    TACC_UNUSED(state);
-    TACC_UNUSED(sym);
-    tacc_assert(ASSERT_TODO, 0, ".8byte");
+                                  struct tacc_asm_symbol *symbol) {
+    if (symbol->name == NULL) {
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 8));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 16));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 24));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->high));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 8));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 16));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 24));
+        return;
+    }
+    tacc_asm_emit_reloc_a(state, symbol, 0, 2 /* R_RISCV_64 */);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
 }
 
 void tacc_target_asm_output_4byte(struct tacc_asm_state *state,
-                                  struct tacc_asm_symbol *sym) {
-    TACC_UNUSED(state);
-    TACC_UNUSED(sym);
-    tacc_assert(ASSERT_TODO, 0, ".4byte");
+                                  struct tacc_asm_symbol *symbol) {
+    if (symbol->name == NULL) {
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 8));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 16));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 24));
+        return;
+    }
+    tacc_asm_emit_reloc_a(state, symbol, 0, 1 /* R_RISCV_32 */);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
 }
 
 tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
@@ -37,12 +82,53 @@ tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
     tacc_assert(ASSERT_TODO, 0, "asm part match");
 }
 
+static uint32_t tacc_target_asm_stmt_get_reg(struct tacc_asm_statement *stmt,
+                                             size_t index) {
+    return tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, index), 0);
+}
+
+static void tacc_target_asm_encode_s(struct tacc_asm_statement *stmt,
+                                     struct tacc_asm_state *state) {
+    uint32_t opcode;
+    uint32_t funct3;
+    uint32_t rs1;
+    uint32_t rs2;
+    uint32_t encoded;
+    struct tacc_asm_symbol *offset;
+
+    opcode = tacc_asm_stmt_get_i32(stmt, 1);
+    funct3 = tacc_asm_stmt_get_i32(stmt, 2);
+    rs2 = tacc_target_asm_stmt_get_reg(stmt, 3);
+    offset = tacc_asm_stmt_get_symbol(stmt, 4);
+    rs1 = tacc_target_asm_stmt_get_reg(stmt, 5);
+
+    encoded = opcode;
+    encoded = encoded | (((offset->offset->low) & 0x1F) << 7);
+    encoded = encoded | (funct3 << 12);
+    encoded = encoded | (rs1 << 15);
+    encoded = encoded | (rs2 << 20);
+    encoded = encoded | (((offset->offset->low) >> 5) << 25);
+
+    tacc_target_asm_out32_le(state, encoded);
+}
+
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
-    TACC_UNUSED(stmt);
-    TACC_UNUSED(state);
+    uint32_t kind;
 
-    tacc_assert(ASSERT_TODO, 0, "asm process statement");
+    kind = tacc_asm_stmt_get_i32(stmt, 0);
+    switch ((enum tacc_target_asm_encoding) kind) {
+    case RISCVENC_S:
+        tacc_target_asm_encode_s(stmt, state);
+        break;
+    case RISCVENC_R:
+    case RISCVENC_I:
+    case RISCVENC_U:
+    case RISCVENC_J:
+    case RISCVENC_B:
+        tacc_assert(ASSERT_TODO, 0, "encoding");
+        break;
+    }
 }
 
 void tacc_target_asm_statement_part_free(
@@ -55,12 +141,97 @@ void tacc_target_asm_statement_part_free(
 void tacc_target_asm_match_action_free(
     struct tacc_target_asm_match_action *action) {
     TACC_UNUSED(action);
+}
 
-    tacc_assert(ASSERT_TODO, 0, "asm match action free");
+static void tacc_target_asm_init_regs(struct tacc_asm_matcher *matcher,
+                                      char *name_n,
+                                      char *name_alias,
+                                      int i) {
+    tacc_asm_form(matcher, "@reg", "%s %d", name_n, i);
+    tacc_asm_form(matcher, "@reg", "%s %d", name_alias, i);
+}
+static void tacc_target_asm_init_float_regs(struct tacc_asm_matcher *matcher,
+                                            char *name_n,
+                                            char *name_alias,
+                                            int i) {
+    tacc_asm_form(matcher, "@freg", "%s %d", name_n, i);
+    tacc_asm_form(matcher, "@freg", "%s %d", name_alias, i);
 }
 
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
-    TACC_UNUSED(matcher);
+    tacc_target_asm_init_regs(matcher, "x0", "zero", 0);
+    tacc_target_asm_init_regs(matcher, "x1", "ra", 1);
+    tacc_target_asm_init_regs(matcher, "x2", "sp", 2);
+    tacc_target_asm_init_regs(matcher, "x3", "gp", 3);
+    tacc_target_asm_init_regs(matcher, "x4", "tp", 4);
+    tacc_target_asm_init_regs(matcher, "x5", "t0", 5);
+    tacc_target_asm_init_regs(matcher, "x6", "t1", 6);
+    tacc_target_asm_init_regs(matcher, "x7", "t2", 7);
+    tacc_target_asm_init_regs(matcher, "x8", "s0", 8);
+    tacc_target_asm_init_regs(matcher, "x9", "s1", 9);
+    tacc_target_asm_init_regs(matcher, "x10", "a0", 10);
+    tacc_target_asm_init_regs(matcher, "x11", "a1", 11);
+    tacc_target_asm_init_regs(matcher, "x12", "a2", 12);
+    tacc_target_asm_init_regs(matcher, "x13", "a3", 13);
+    tacc_target_asm_init_regs(matcher, "x14", "a4", 14);
+    tacc_target_asm_init_regs(matcher, "x15", "a5", 15);
+    tacc_target_asm_init_regs(matcher, "x16", "a6", 16);
+    tacc_target_asm_init_regs(matcher, "x17", "a7", 17);
+    tacc_target_asm_init_regs(matcher, "x18", "s2", 18);
+    tacc_target_asm_init_regs(matcher, "x19", "s3", 19);
+    tacc_target_asm_init_regs(matcher, "x20", "s4", 20);
+    tacc_target_asm_init_regs(matcher, "x21", "s5", 21);
+    tacc_target_asm_init_regs(matcher, "x22", "s6", 22);
+    tacc_target_asm_init_regs(matcher, "x23", "s7", 23);
+    tacc_target_asm_init_regs(matcher, "x24", "s8", 24);
+    tacc_target_asm_init_regs(matcher, "x25", "s9", 25);
+    tacc_target_asm_init_regs(matcher, "x26", "s10", 26);
+    tacc_target_asm_init_regs(matcher, "x27", "s11", 27);
+    tacc_target_asm_init_regs(matcher, "x28", "t3", 28);
+    tacc_target_asm_init_regs(matcher, "x29", "t4", 29);
+    tacc_target_asm_init_regs(matcher, "x30", "t5", 30);
+    tacc_target_asm_init_regs(matcher, "x31", "t6", 31);
 
-    tacc_assert(ASSERT_TODO, 0, "asm init matchers");
+    tacc_target_asm_init_float_regs(matcher, "f0", "ft0", 0);
+    tacc_target_asm_init_float_regs(matcher, "f1", "ft1", 1);
+    tacc_target_asm_init_float_regs(matcher, "f2", "ft2", 2);
+    tacc_target_asm_init_float_regs(matcher, "f3", "ft3", 3);
+    tacc_target_asm_init_float_regs(matcher, "f4", "ft4", 4);
+    tacc_target_asm_init_float_regs(matcher, "f5", "ft5", 5);
+    tacc_target_asm_init_float_regs(matcher, "f6", "ft6", 6);
+    tacc_target_asm_init_float_regs(matcher, "f7", "ft7", 7);
+    tacc_target_asm_init_float_regs(matcher, "f8", "fs0", 8);
+    tacc_target_asm_init_float_regs(matcher, "f9", "fs1", 9);
+    tacc_target_asm_init_float_regs(matcher, "f10", "fa0", 10);
+    tacc_target_asm_init_float_regs(matcher, "f11", "fa1", 11);
+    tacc_target_asm_init_float_regs(matcher, "f12", "fa2", 12);
+    tacc_target_asm_init_float_regs(matcher, "f13", "fa3", 13);
+    tacc_target_asm_init_float_regs(matcher, "f14", "fa4", 14);
+    tacc_target_asm_init_float_regs(matcher, "f15", "fa5", 15);
+    tacc_target_asm_init_float_regs(matcher, "f16", "fa6", 16);
+    tacc_target_asm_init_float_regs(matcher, "f17", "fa7", 17);
+    tacc_target_asm_init_float_regs(matcher, "f18", "fs2", 18);
+    tacc_target_asm_init_float_regs(matcher, "f19", "fs3", 19);
+    tacc_target_asm_init_float_regs(matcher, "f20", "fs4", 20);
+    tacc_target_asm_init_float_regs(matcher, "f21", "fs5", 21);
+    tacc_target_asm_init_float_regs(matcher, "f22", "fs6", 22);
+    tacc_target_asm_init_float_regs(matcher, "f23", "fs7", 23);
+    tacc_target_asm_init_float_regs(matcher, "f24", "fs8", 24);
+    tacc_target_asm_init_float_regs(matcher, "f25", "fs9", 25);
+    tacc_target_asm_init_float_regs(matcher, "f26", "fs10", 26);
+    tacc_target_asm_init_float_regs(matcher, "f27", "fs11", 27);
+    tacc_target_asm_init_float_regs(matcher, "f28", "ft8", 28);
+    tacc_target_asm_init_float_regs(matcher, "f29", "ft9", 29);
+    tacc_target_asm_init_float_regs(matcher, "f30", "ft10", 30);
+    tacc_target_asm_init_float_regs(matcher, "f31", "ft11", 31);
+
+    tacc_asm_form(matcher,
+                  "sd",
+                  "%d %d %d %?, %e ( %? )",
+                  RISCVENC_S,
+                  0x23,
+                  3,
+                  "@reg",
+                  0,
+                  "@reg");
 }

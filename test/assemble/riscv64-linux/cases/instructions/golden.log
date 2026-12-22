@@ -1,0 +1,6 @@
+
+
+Disassembly of section .text:
+
+<.text>:
+	0083b423          	sd	s0,8(t2)
