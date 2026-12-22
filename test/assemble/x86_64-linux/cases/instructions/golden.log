@@ -58,3 +58,7 @@ Disassembly of section .text:
 	66 ff 30             	pushw  (%rax)
 	68 00 03 00 00       	push   $0x300
 	66 68 00 03          	pushw  $0x300
+	0f 28 c1             	movaps %xmm1,%xmm0
+	0f 29 8d 00 00 00 00 	movaps %xmm1,0x0(%rbp)
+	44 0f 28 bd 00 00 00 	movaps 0x0(%rbp),%xmm15
+	00 

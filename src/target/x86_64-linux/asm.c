@@ -55,6 +55,32 @@ static void tacc_target_asm_out_le(struct tacc_asm_state *state,
     }
 }
 
+static void tacc_target_asm_out_multiop(struct tacc_asm_state *state,
+                                        uint32_t op) {
+    uint8_t b1;
+    uint8_t b2;
+    uint8_t b3;
+    uint8_t b4;
+
+    b1 = (uint8_t) (op >> 24);
+    b2 = (uint8_t) (op >> 16);
+    b3 = (uint8_t) (op >> 8);
+    b4 = (uint8_t) op;
+
+    if (b1 != 0) {
+        tacc_asm_out8(state, b1);
+    }
+    if (b2 != 0) {
+        tacc_asm_out8(state, b2);
+    }
+    if (b3 != 0) {
+        tacc_asm_out8(state, b3);
+    }
+    if (b4 != 0) {
+        tacc_asm_out8(state, b4);
+    }
+}
+
 static void tacc_target_asm_emit_pcrel32(struct tacc_asm_state *state,
                                          struct tacc_asm_symbol *symbol) {
     tacc_assert(ASSERT_DIAG,
@@ -197,7 +223,7 @@ static uint8_t tacc_target_asm_normalize_reg(uint8_t reg_in,
 static void tacc_target_asm_emit_mem_op(uint8_t rex_in,
                                         struct tacc_asm_statement *rm_op,
                                         uint32_t reg_field,
-                                        uint8_t base_op,
+                                        uint32_t base_op,
                                         struct tacc_asm_state *state) {
     uint32_t reg;
     struct tacc_asm_symbol *displacement;
@@ -331,7 +357,7 @@ static void tacc_target_asm_emit_mem_op(uint8_t rex_in,
     }
 
     tacc_target_asm_output_rex(state, rex);
-    tacc_asm_out8(state, base_op);
+    tacc_target_asm_out_multiop(state, base_op);
     tacc_asm_out8(state, (uint8_t) ((mod << 6) | (rm & 7) | ((reg & 7) << 3)));
     if (encode_sib) {
         if (sib_scale != NULL) {
@@ -371,7 +397,7 @@ static void tacc_target_asm_emit_mem_op(uint8_t rex_in,
 static void tacc_target_asm_emit_rr(uint32_t width,
                                     uint32_t reg_op,
                                     uint32_t rm_op,
-                                    uint8_t op,
+                                    uint32_t op,
                                     uint8_t rex_in,
                                     struct tacc_asm_state *state) {
     uint32_t from;
@@ -386,7 +412,7 @@ static void tacc_target_asm_emit_rr(uint32_t width,
     from = tacc_target_asm_normalize_reg((uint8_t) from, &rex, 4, width);
     to = tacc_target_asm_normalize_reg((uint8_t) to, &rex, 1, width);
     tacc_target_asm_output_rex(state, rex);
-    tacc_asm_out8(state, op);
+    tacc_target_asm_out_multiop(state, op);
     modrm = (uint8_t) (0xc0 | (to & 7) | ((from & 7) << 3));
     tacc_asm_out8(state, modrm);
 }
@@ -394,7 +420,7 @@ static void tacc_target_asm_emit_rr(uint32_t width,
 static void tacc_target_asm_emit_sib_r(uint32_t width,
                                        struct tacc_asm_statement *rm_op,
                                        uint8_t reg_field,
-                                       uint8_t base_op,
+                                       uint32_t base_op,
                                        uint8_t rex_in,
                                        struct tacc_asm_state *state) {
     uint32_t reg;
@@ -466,31 +492,29 @@ static void tacc_target_asm_emit_movaps(struct tacc_asm_statement *stmt,
                                         struct tacc_asm_state *state) {
     struct tacc_asm_statement *from_op;
     struct tacc_asm_statement *to_op;
-    uint32_t width;
 
-    width = tacc_asm_stmt_get_i32(stmt, 1);
-    from_op = tacc_asm_stmt_get_sub(stmt, 2);
-    to_op = tacc_asm_stmt_get_sub(stmt, 3);
+    from_op = tacc_asm_stmt_get_sub(stmt, 1);
+    to_op = tacc_asm_stmt_get_sub(stmt, 2);
 
     if (tacc_asm_stmt_is_reg(from_op) && tacc_asm_stmt_is_reg(to_op)) {
-        tacc_target_asm_emit_rr(width,
+        tacc_target_asm_emit_rr(ASM_WIDTH_Q,
                                 tacc_asm_stmt_get_reg(from_op),
                                 tacc_asm_stmt_get_reg(to_op),
-                                0x28,
+                                0x0F28,
                                 0,
                                 state);
     } else if (tacc_asm_stmt_is_sib(from_op)) {
-        tacc_target_asm_emit_sib_r(width,
+        tacc_target_asm_emit_sib_r(ASM_WIDTH_Q,
                                    from_op,
                                    (uint8_t) (tacc_asm_stmt_get_reg(to_op)),
-                                   0x29,
+                                   0x0F29,
                                    0,
                                    state);
     } else if (tacc_asm_stmt_is_sib(to_op)) {
-        tacc_target_asm_emit_sib_r(width,
+        tacc_target_asm_emit_sib_r(ASM_WIDTH_Q,
                                    to_op,
                                    (uint8_t) (tacc_asm_stmt_get_reg(from_op)),
-                                   0x28,
+                                   0x0F28,
                                    0,
                                    state);
     } else {
@@ -647,7 +671,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_emit_pcrel32(state, tacc_asm_stmt_get_symbol(stmt, 2));
         break;
     case INSTR_MOVAPS:
-        tacc_asm_out8(state, 0x0F);
         tacc_target_asm_emit_movaps(stmt, state);
         break;
     default:

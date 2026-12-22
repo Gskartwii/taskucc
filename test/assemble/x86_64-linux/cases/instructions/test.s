@@ -44,3 +44,7 @@ pushq (%rax)
 pushw (%rax)
 pushq $0x300
 pushw $0x300
+
+movaps %xmm0, %xmm1
+movaps (%rbp), %xmm1
+movaps %xmm15, (%rbp)
