@@ -61,3 +61,7 @@ pushw $0x300
 movaps %xmm0, %xmm1
 movaps (%rbp), %xmm1
 movaps %xmm15, (%rbp)
+
+callq *(%rax,%rbx)
+callq *(%rax)
+callq *%rax
