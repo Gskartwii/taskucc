@@ -27,7 +27,7 @@
       env = {
         TASKU = lib.getExe compiler;
         STAGE_AS =
-          if stdenv.hostPlatform == "x86_64-linux"
+          if stdenv.hostPlatform.system == "x86_64-linux" || stdenv.hostPlatform.system == "i686-linux"
           then lib.getExe compiler
           else "${stdenv.cc.targetPrefix}gcc";
       };
