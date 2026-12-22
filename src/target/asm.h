@@ -33,6 +33,14 @@ tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
 /* Process a parsed asm statement. */
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state);
+
+/*
+ * Output the value of an expression in 8 bytes, potentially emitting a
+ * relocation.
+ */
+void tacc_target_asm_output_8byte(struct tacc_asm_state *state,
+                                  struct tacc_asm_symbol *sym);
+
 /* Declare parsing instructions for this target's instructions. */
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher);
 void tacc_target_asm_statement_part_free(

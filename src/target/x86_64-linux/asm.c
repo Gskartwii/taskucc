@@ -37,6 +37,12 @@ static void tacc_target_asm_out64_le(struct tacc_asm_state *state,
     tacc_asm_out8(state, 0);
     tacc_asm_out8(state, 0);
 }
+
+void tacc_target_asm_output_8byte(struct tacc_asm_state *state,
+                                  struct tacc_asm_symbol *sym) {
+    tacc_target_asm_out64_le(state, sym);
+}
+
 static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
                                      struct tacc_asm_symbol *symbol) {
     if (symbol->name == NULL) {
