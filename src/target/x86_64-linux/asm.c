@@ -27,7 +27,15 @@ static void tacc_target_asm_out64_le(struct tacc_asm_state *state,
         tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 24));
         return;
     }
-    tacc_assert(ASSERT_TODO, 0, "symbol relocations");
+    tacc_asm_emit_reloc_a(state, symbol, 0, 1 /* R_X86_64_64 */);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
 }
 static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
                                      struct tacc_asm_symbol *symbol) {
@@ -38,7 +46,11 @@ static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
         tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 24));
         return;
     }
-    tacc_assert(ASSERT_TODO, 0, "symbol relocations");
+    tacc_asm_emit_reloc_a(state, symbol, 0, 11 /* R_X86_64_32S */);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
 }
 static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
                                      struct tacc_asm_symbol *symbol) {
@@ -47,15 +59,23 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
         tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 8));
         return;
     }
-    tacc_assert(ASSERT_TODO, 0, "symbol relocations");
+    /* Unofficial relocation */
+    tacc_asm_emit_reloc_a(state, symbol, 0, 12 /* R_X86_64_16 */);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
 }
 static void tacc_target_asm_out_le(struct tacc_asm_state *state,
                                    uint32_t width,
                                    struct tacc_asm_symbol *symbol) {
     switch (width) {
     case 8:
-        tacc_assert(ASSERT_TODO, symbol->name == NULL, "symbol relocations");
-        tacc_asm_out8(state, (uint8_t) (symbol->offset->low));
+        if (symbol->name != NULL) {
+            /* Unofficial relocation */
+            tacc_asm_emit_reloc_a(state, symbol, 0, 14 /* R_X86_64_8 */);
+            tacc_asm_out8(state, 0);
+        } else {
+            tacc_asm_out8(state, (uint8_t) (symbol->offset->low));
+        }
         break;
     case 16:
         tacc_target_asm_out16_le(state, symbol);

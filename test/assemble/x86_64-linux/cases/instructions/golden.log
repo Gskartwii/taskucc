@@ -2,7 +2,7 @@
 
 Disassembly of section .text:
 
-<.text>:
+<a-0xd3>:
 	88 e0                	mov    %ah,%al
 	40 88 e8             	mov    %bpl,%al
 	45 88 fe             	mov    %r15b,%r14b
@@ -51,6 +51,11 @@ Disassembly of section .text:
 	01 00 
 	48 b8 00 00 00 00 00 	movabs $0xf0000000000,%rax
 	0f 00 00 
+	48 b8 00 00 00 00 00 	movabs $0x0,%rax
+	00 00 00 
+			R_X86_64_64	a
+
+<a>:
 	80 28 01             	subb   $0x1,(%rax)
 	80 a8 30 00 00 00 01 	subb   $0x1,0x30(%rax)
 	66 81 28 01 00       	subw   $0x1,(%rax)
