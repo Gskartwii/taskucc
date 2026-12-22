@@ -13,6 +13,8 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
 
 void tacc_target_asm_output_8byte(struct tacc_asm_state *state,
                                   struct tacc_asm_symbol *sym) {
+    TACC_UNUSED(state);
+    TACC_UNUSED(sym);
     tacc_assert(ASSERT_DIAG, 0, ".8byte is too large on this arch");
 }
 
