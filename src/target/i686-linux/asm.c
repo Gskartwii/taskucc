@@ -157,10 +157,10 @@ static void tacc_target_asm_emit_pcrel32(struct tacc_asm_state *state,
     tacc_asm_emit_reloc(state, symbol, 2 /* R_386_PC32 */);
     tacc_u64_add_s32(&addend, symbol->offset, -4);
 
-    tacc_asm_out8(state, symbol->offset->low & 0xFF);
-    tacc_asm_out8(state, (symbol->offset->low >> 8) & 0xFF);
-    tacc_asm_out8(state, (symbol->offset->low >> 16) & 0xFF);
-    tacc_asm_out8(state, (symbol->offset->low >> 24) & 0xFF);
+    tacc_asm_out8(state, addend.low & 0xFF);
+    tacc_asm_out8(state, (addend.low >> 8) & 0xFF);
+    tacc_asm_out8(state, (addend.low >> 16) & 0xFF);
+    tacc_asm_out8(state, (addend.low >> 24) & 0xFF);
 }
 
 enum tacc_target_asm_width {

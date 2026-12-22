@@ -61,7 +61,7 @@ Disassembly of section .text:
 	ff 14 18             	call   *(%eax,%ebx,1)
 	ff 10                	call   *(%eax)
 	ff d0                	call   *%eax
-	e9 00 00 00 00       	jmp    <a+0x62>
+	e9 fc ff ff ff       	jmp    <a+0x5e>
 			R_386_PC32	a
 	0f 95 c0             	setne  %al
 	0f 95 00             	setne  (%eax)
