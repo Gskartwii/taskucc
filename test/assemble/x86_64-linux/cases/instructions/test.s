@@ -137,3 +137,20 @@ shlq %cl, %rax
 shrq %cl, %rax
 sarq %cl, %rax
 salq %cl, %rax
+
+shlb $2, %al
+shrb $2, %al
+sarb $2, %al
+salb $2, %al
+shlw $2, %ax
+shrw $2, %ax
+sarw $2, %ax
+salw $2, %ax
+shll $2, %eax
+shrl $2, %eax
+sarl $2, %eax
+sall $2, %eax
+shlq $2, %rax
+shrq $2, %rax
+sarq $2, %rax
+salq $2, %rax

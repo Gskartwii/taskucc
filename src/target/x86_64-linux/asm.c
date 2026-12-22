@@ -105,6 +105,7 @@ enum tacc_target_asm_stmt {
     INSTR_RET,
     INSTR_SEXT,
     INSTR_SHIFT,
+    INSTR_SHIFT_IMM,
     INSTR_SET_CC,
     INSTR_MOVAPS,
 
@@ -970,6 +971,16 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
             rex_init,
             state);
         break;
+    case INSTR_SHIFT_IMM:
+        tacc_target_asm_emit_modrm_rm(
+            0xC0 | op_mask,
+            (uint8_t) (tacc_asm_stmt_get_i32(stmt, 1)),
+            tacc_asm_stmt_get_sub(stmt, 3),
+            rex_init,
+            state);
+        tacc_target_asm_out_le(
+            state, imm_flags, tacc_asm_stmt_get_symbol(stmt, 2));
+        break;
     default:
         tacc_assert(ASSERT_ICE, 0, "I don't know this instruction...");
         break;
@@ -1332,6 +1343,59 @@ static void tacc_target_asm_produce_shifts(struct tacc_asm_matcher *matcher,
                            key,
                            "%d %d %% cl, %?",
                            INSTR_SHIFT | INSTRFLAG_REXW,
+                           reg_op,
+                           "@reg64");
+
+    tacc_asm_form(matcher,
+                  key_b,
+                  "%d %d $ %E, %?",
+                  INSTR_SHIFT_IMM | INSTRFLAG_ALT | INSTRFLAG_IMM8,
+                  reg_op,
+                  "@sib");
+    tacc_target_asm_form_2(matcher,
+                           key_b,
+                           key,
+                           "%d %d $ %E, %?",
+                           INSTR_SHIFT_IMM | INSTRFLAG_ALT | INSTRFLAG_IMM8,
+                           reg_op,
+                           "@reg8");
+    tacc_asm_form(matcher,
+                  key_w,
+                  "%d %d $ %E, %?",
+                  INSTR_SHIFT_IMM | INSTRFLAG_66 | INSTRFLAG_IMM8,
+                  reg_op,
+                  "@sib");
+    tacc_target_asm_form_2(matcher,
+                           key_w,
+                           key,
+                           "%d %d $ %E, %?",
+                           INSTR_SHIFT_IMM | INSTRFLAG_66 | INSTRFLAG_IMM8,
+                           reg_op,
+                           "@reg16");
+    tacc_asm_form(matcher,
+                  key_l,
+                  "%d %d $ %E, %?",
+                  INSTR_SHIFT_IMM | INSTRFLAG_IMM8,
+                  reg_op,
+                  "@sib");
+    tacc_target_asm_form_2(matcher,
+                           key_l,
+                           key,
+                           "%d %d $ %E, %?",
+                           INSTR_SHIFT_IMM | INSTRFLAG_IMM8,
+                           reg_op,
+                           "@reg32");
+    tacc_asm_form(matcher,
+                  key_q,
+                  "%d %d $ %E, %?",
+                  INSTR_SHIFT_IMM | INSTRFLAG_REXW | INSTRFLAG_IMM8,
+                  reg_op,
+                  "@sib");
+    tacc_target_asm_form_2(matcher,
+                           key_q,
+                           key,
+                           "%d %d $ %E, %?",
+                           INSTR_SHIFT_IMM | INSTRFLAG_REXW | INSTRFLAG_IMM8,
                            reg_op,
                            "@reg64");
 }

@@ -149,3 +149,19 @@ Disassembly of section .text:
 	48 d3 e8             	shr    %cl,%rax
 	48 d3 f8             	sar    %cl,%rax
 	48 d3 f0             	shl    %cl,%rax
+	c0 e0 02             	shl    $0x2,%al
+	c0 e8 02             	shr    $0x2,%al
+	c0 f8 02             	sar    $0x2,%al
+	c0 f0 02             	shl    $0x2,%al
+	66 c1 e0 02          	shl    $0x2,%ax
+	66 c1 e8 02          	shr    $0x2,%ax
+	66 c1 f8 02          	sar    $0x2,%ax
+	66 c1 f0 02          	shl    $0x2,%ax
+	c1 e0 02             	shl    $0x2,%eax
+	c1 e8 02             	shr    $0x2,%eax
+	c1 f8 02             	sar    $0x2,%eax
+	c1 f0 02             	shl    $0x2,%eax
+	48 c1 e0 02          	shl    $0x2,%rax
+	48 c1 e8 02          	shr    $0x2,%rax
+	48 c1 f8 02          	sar    $0x2,%rax
+	48 c1 f0 02          	shl    $0x2,%rax
