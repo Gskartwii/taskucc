@@ -67,16 +67,16 @@ Disassembly of section .text:
 	0f 95 00             	setne  (%eax)
 	66 0f b6 c0          	movzbw %al,%ax
 	66 0f b6 00          	movzbw (%eax),%ax
-	66 0f b6 c0          	movzbw %al,%ax
-	66 0f b6 00          	movzbw (%eax),%ax
+	66 0f be c0          	movsbw %al,%ax
+	66 0f be 00          	movsbw (%eax),%ax
 	0f b6 c0             	movzbl %al,%eax
 	0f b6 00             	movzbl (%eax),%eax
-	0f b6 c0             	movzbl %al,%eax
-	0f b6 00             	movzbl (%eax),%eax
+	0f be c0             	movsbl %al,%eax
+	0f be 00             	movsbl (%eax),%eax
 	0f b7 c0             	movzwl %ax,%eax
 	0f b7 00             	movzwl (%eax),%eax
-	0f b7 c0             	movzwl %ax,%eax
-	0f b7 00             	movzwl (%eax),%eax
+	0f bf c0             	movswl %ax,%eax
+	0f bf 00             	movswl (%eax),%eax
 	f6 e1                	mul    %cl
 	66 f7 e1             	mul    %cx
 	f7 e1                	mul    %ecx

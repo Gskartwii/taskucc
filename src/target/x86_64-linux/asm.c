@@ -711,7 +711,7 @@ static void tacc_target_asm_emit_movx(struct tacc_asm_statement *stmt,
 
     op = 0x0FB6;
     if (is_sign_extend) {
-        op = op | 4;
+        op = op | 8;
     }
     if (width_from > 8) {
         op = op | 1;

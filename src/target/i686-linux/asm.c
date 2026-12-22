@@ -475,7 +475,7 @@ static void tacc_target_asm_emit_movx(struct tacc_asm_statement *stmt,
 
     op = 0x0FB6;
     if (is_sign_extend) {
-        op = op | 4;
+        op = op | 8;
     }
     if (width_from > 8) {
         op = op | 1;
@@ -1301,13 +1301,8 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_produce_exts(matcher, "movsbw", "movsb", 8, 16, 1);
     tacc_target_asm_produce_exts(matcher, "movzbl", "movzb", 8, 32, 0);
     tacc_target_asm_produce_exts(matcher, "movsbl", "movsb", 8, 32, 1);
-    tacc_target_asm_produce_exts(matcher, "movzbq", "movzb", 8, 64, 0);
-    tacc_target_asm_produce_exts(matcher, "movsbq", "movsb", 8, 64, 1);
     tacc_target_asm_produce_exts(matcher, "movzwl", "movzw", 16, 32, 0);
     tacc_target_asm_produce_exts(matcher, "movswl", "movsw", 16, 32, 1);
-    tacc_target_asm_produce_exts(matcher, "movzwq", "movzw", 16, 64, 0);
-    tacc_target_asm_produce_exts(matcher, "movswq", "movsw", 16, 64, 1);
-    tacc_target_asm_produce_exts(matcher, "movslq", "movsw", 32, 64, 1);
 
     tacc_target_asm_form_bwlq_r(
         matcher, INSTR_MUL_AX, ASM_WIDTH_BWL, GEN_BWLS("mul"));
