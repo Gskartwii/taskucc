@@ -78,6 +78,10 @@ Disassembly of section .text:
 	66 50                	push   %ax
 	ff 30                	push   (%rax)
 	66 ff 30             	pushw  (%rax)
+	58                   	pop    %rax
+	66 58                	pop    %ax
+	8f 00                	pop    (%rax)
+	66 8f 00             	popw   (%rax)
 	68 00 03 00 00       	push   $0x300
 	66 68 00 03          	pushw  $0x300
 	0f 28 c1             	movaps %xmm1,%xmm0
@@ -87,7 +91,7 @@ Disassembly of section .text:
 	ff 14 18             	call   *(%rax,%rbx,1)
 	ff 10                	call   *(%rax)
 	ff d0                	call   *%rax
-	e9 00 00 00 00       	jmp    <a+0x8a>
+	e9 00 00 00 00       	jmp    <a+0x92>
 			R_X86_64_PC32	a-0x4
 	0f 95 c0             	setne  %al
 	0f 95 00             	setne  (%rax)

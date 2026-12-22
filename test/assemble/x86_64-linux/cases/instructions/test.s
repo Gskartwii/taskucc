@@ -60,6 +60,10 @@ pushq %rax
 pushw %ax
 pushq (%rax)
 pushw (%rax)
+popq %rax
+popw %ax
+popq (%rax)
+popw (%rax)
 pushq $0x300
 pushw $0x300
 

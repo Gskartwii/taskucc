@@ -140,6 +140,7 @@ enum tacc_target_asm_stmt {
     INSTR_SUB_IMM,
     INSTR_LEA,
     INSTR_PUSH_REG,
+    INSTR_POP,
     INSTR_PUSH_IMM,
     INSTR_TEST_REG,
     INSTR_TEST_IMM,
@@ -654,8 +655,9 @@ static void tacc_target_asm_emit_mov_imm(struct tacc_asm_statement *stmt,
     tacc_target_asm_emit_imm_r_sib(stmt, state, 0xC6, 0);
 }
 
-static void tacc_target_asm_emit_push_reg(struct tacc_asm_statement *stmt,
-                                          struct tacc_asm_state *state) {
+static void tacc_target_asm_emit_pushpop_reg(struct tacc_asm_statement *stmt,
+                                             struct tacc_asm_state *state,
+                                             tacc_bool is_pop) {
     uint32_t width;
     uint32_t pushed_reg;
     struct tacc_asm_statement *operand;
@@ -666,14 +668,22 @@ static void tacc_target_asm_emit_push_reg(struct tacc_asm_statement *stmt,
         tacc_asm_out8(state, 0x66);
     }
     if (tacc_asm_stmt_is_sib(operand)) {
-        tacc_target_asm_emit_sib_r(operand, 6, 0xFF, 0, state);
+        if (is_pop) {
+            tacc_target_asm_emit_sib_r(operand, 0, 0x8F, 0, state);
+        } else {
+            tacc_target_asm_emit_sib_r(operand, 6, 0xFF, 0, state);
+        }
         return;
     }
     pushed_reg = tacc_asm_stmt_get_reg(operand);
     if (tacc_target_asm_needs_rex_bit(pushed_reg)) {
         tacc_asm_out8(state, 0x41);
     }
-    tacc_asm_out8(state, 0x50 | (pushed_reg & 7));
+    if (is_pop) {
+        tacc_asm_out8(state, 0x58 | (pushed_reg & 7));
+    } else {
+        tacc_asm_out8(state, 0x50 | (pushed_reg & 7));
+    }
 }
 
 static void tacc_target_asm_emit_movx(struct tacc_asm_statement *stmt,
@@ -818,7 +828,10 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_emit_imm_r_sib(stmt, state, 0x80, 7);
         break;
     case INSTR_PUSH_REG:
-        tacc_target_asm_emit_push_reg(stmt, state);
+        tacc_target_asm_emit_pushpop_reg(stmt, state, 0);
+        break;
+    case INSTR_POP:
+        tacc_target_asm_emit_pushpop_reg(stmt, state, 1);
         break;
     case INSTR_CALL_INDIRECT:
         tacc_target_asm_emit_call_indirect(stmt, state);
@@ -1363,6 +1376,15 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                            "@reg16");
     tacc_asm_form(matcher, "pushq", "%d %d $ %E", INSTR_PUSH_IMM, ASM_WIDTH_Q);
     tacc_asm_form(matcher, "pushw", "%d %d $ %E", INSTR_PUSH_IMM, ASM_WIDTH_W);
+
+    tacc_target_asm_form_2(
+        matcher, "popq", "pop", "%d %d %?", INSTR_POP, ASM_WIDTH_Q, "@sib");
+    tacc_target_asm_form_2(
+        matcher, "popq", "pop", "%d %d %?", INSTR_POP, ASM_WIDTH_Q, "@reg64");
+    tacc_target_asm_form_2(
+        matcher, "popw", "pop", "%d %d %?", INSTR_POP, ASM_WIDTH_W, "@sib");
+    tacc_target_asm_form_2(
+        matcher, "popw", "pop", "%d %d %?", INSTR_POP, ASM_WIDTH_W, "@reg16");
 
     tacc_target_asm_form_2(
         matcher, "callq", "call", "%d * %?", INSTR_CALL_INDIRECT, "@sib");
