@@ -7,6 +7,11 @@ cd "$SCRIPT_DIR"
 RUN_TMP=$(mktemp -d)
 ok=true
 
+if ! [ -d ./"$TACC_TARGET"/cases ]; then
+    echo "SKIP assemble/run.sh"
+    exit 0
+fi
+
 for case_dir in ./"$TACC_TARGET"/cases/*; do
     if [ -x "$case_dir/run.sh" ]; then
         if ! "$case_dir/run.sh" "$RUNNER"; then
