@@ -75,6 +75,8 @@ enum tacc_target_asm_stmt {
     INSTR_SUB_FROM,
     INSTR_XOR_REG,
     INSTR_XOR_FROM,
+    INSTR_OR_REG,
+    INSTR_OR_FROM,
     INSTR_AND_REG,
     INSTR_AND_FROM,
     INSTR_MUL_AX,
@@ -84,6 +86,7 @@ enum tacc_target_asm_stmt {
     INSTR_ADD_IMM,
     INSTR_SUB_IMM,
     INSTR_XOR_IMM,
+    INSTR_OR_IMM,
     INSTR_AND_IMM,
     INSTR_LEA,
     INSTR_PUSH_REG,
@@ -767,6 +770,7 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case INSTR_SUB_FROM:
     case INSTR_CMP_FROM:
     case INSTR_XOR_FROM:
+    case INSTR_OR_FROM:
     case INSTR_AND_FROM:
         op_mask = op_mask | 2;
         tacc_asm_stmt_swap_operands(stmt, 1, 2);
@@ -810,6 +814,15 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case INSTR_XOR_FROM:
         tacc_target_asm_emit_modrm_rm(
             0x30 | op_mask,
+            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 1)),
+            tacc_asm_stmt_get_sub(stmt, 2),
+            rex_init,
+            state);
+        break;
+    case INSTR_OR_REG:
+    case INSTR_OR_FROM:
+        tacc_target_asm_emit_modrm_rm(
+            0x08 | op_mask,
             (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 1)),
             tacc_asm_stmt_get_sub(stmt, 2),
             rex_init,
@@ -871,6 +884,10 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case INSTR_XOR_IMM:
         tacc_target_asm_emit_imm_r_sib(
             stmt, state, 0x80 | op_mask, imm_flags, rex_init, 6);
+        break;
+    case INSTR_OR_IMM:
+        tacc_target_asm_emit_imm_r_sib(
+            stmt, state, 0x80 | op_mask, imm_flags, rex_init, 1);
         break;
     case INSTR_AND_IMM:
         tacc_target_asm_emit_imm_r_sib(
@@ -1499,6 +1516,12 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_form_bwlq_sib_r(
         matcher, INSTR_XOR_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("xor"));
     tacc_target_asm_form_bwlq_rr(
+        matcher, INSTR_OR_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("or"));
+    tacc_target_asm_form_bwlq_r_sib(
+        matcher, INSTR_OR_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("or"));
+    tacc_target_asm_form_bwlq_sib_r(
+        matcher, INSTR_OR_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("or"));
+    tacc_target_asm_form_bwlq_rr(
         matcher, INSTR_AND_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("and"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_AND_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("and"));
@@ -1520,6 +1543,10 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, INSTR_XOR_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("xor"));
     tacc_target_asm_form_bwlq_imm_sib(
         matcher, INSTR_XOR_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("xor"));
+    tacc_target_asm_form_bwlq_imm_r(
+        matcher, INSTR_OR_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("or"));
+    tacc_target_asm_form_bwlq_imm_sib(
+        matcher, INSTR_OR_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("or"));
     tacc_target_asm_form_bwlq_imm_r(
         matcher, INSTR_AND_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("and"));
     tacc_target_asm_form_bwlq_imm_sib(
@@ -1583,12 +1610,20 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_form_2(
         matcher, "callq", "call", "%d * %?", INSTR_CALL_INDIRECT, "@reg64");
 
+    tacc_asm_form(matcher, "setb", "%d %d %?", INSTR_SET_CC, 2, "@reg8");
+    tacc_asm_form(matcher, "setb", "%d %d %?", INSTR_SET_CC, 2, "@sib");
+    tacc_asm_form(matcher, "setae", "%d %d %?", INSTR_SET_CC, 3, "@reg8");
+    tacc_asm_form(matcher, "setae", "%d %d %?", INSTR_SET_CC, 3, "@sib");
     tacc_asm_form(matcher, "sete", "%d %d %?", INSTR_SET_CC, 4, "@reg8");
     tacc_asm_form(matcher, "sete", "%d %d %?", INSTR_SET_CC, 4, "@sib");
     tacc_asm_form(matcher, "sete", "%d %d %?", INSTR_SET_CC, 4, "@reg8");
     tacc_asm_form(matcher, "sete", "%d %d %?", INSTR_SET_CC, 4, "@sib");
     tacc_asm_form(matcher, "setne", "%d %d %?", INSTR_SET_CC, 5, "@reg8");
     tacc_asm_form(matcher, "setne", "%d %d %?", INSTR_SET_CC, 5, "@sib");
+    tacc_asm_form(matcher, "setbe", "%d %d %?", INSTR_SET_CC, 6, "@reg8");
+    tacc_asm_form(matcher, "setbe", "%d %d %?", INSTR_SET_CC, 6, "@sib");
+    tacc_asm_form(matcher, "seta", "%d %d %?", INSTR_SET_CC, 7, "@reg8");
+    tacc_asm_form(matcher, "seta", "%d %d %?", INSTR_SET_CC, 7, "@sib");
     tacc_asm_form(matcher, "setl", "%d %d %?", INSTR_SET_CC, 12, "@reg8");
     tacc_asm_form(matcher, "setl", "%d %d %?", INSTR_SET_CC, 12, "@sib");
     tacc_asm_form(matcher, "setge", "%d %d %?", INSTR_SET_CC, 13, "@reg8");
