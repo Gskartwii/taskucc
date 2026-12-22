@@ -256,6 +256,14 @@ void tacc_asm_emit_reloc_a(struct tacc_asm_state *state,
                            int32_t adjustment,
                            uint8_t reloc_type);
 
+/*
+ * Output a relocation that modifies data in the current section, at the cursor
+ * location, targeting the named symbol.
+ */
+void tacc_asm_emit_reloc(struct tacc_asm_state *state,
+                         struct tacc_asm_symbol *symbol,
+                         uint8_t reloc_type);
+
 struct tacc_asm_statement *tacc_asm_statement_new(void);
 void tacc_asm_statement_free(struct tacc_asm_statement *statement);
 void tacc_asm_match_action_free(struct tacc_asm_match_action *action);

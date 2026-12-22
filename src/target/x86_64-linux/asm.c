@@ -1027,18 +1027,6 @@ void tacc_target_asm_match_action_free(
     TACC_UNUSED(action);
 }
 
-struct tacc_target_asm_actions {
-    struct tacc_asm_match_action *r8;
-    struct tacc_asm_match_action *r16;
-    struct tacc_asm_match_action *r32;
-    struct tacc_asm_match_action *r64;
-    struct tacc_asm_match_action *comma;
-    struct tacc_asm_match_action *i8;
-    struct tacc_asm_match_action *i16;
-    struct tacc_asm_match_action *i32;
-    struct tacc_asm_match_action *i64;
-};
-
 static void tacc_target_asm_form_2(struct tacc_asm_matcher *matcher,
                                    const char *key_suffixed,
                                    const char *key_unsuffixed,

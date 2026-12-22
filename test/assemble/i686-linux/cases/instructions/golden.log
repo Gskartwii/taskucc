@@ -1,0 +1,113 @@
+
+
+Disassembly of section .text:
+
+<a-0x98>:
+	88 e0                	mov    %ah,%al
+	66 89 c5             	mov    %ax,%bp
+	89 c5                	mov    %eax,%ebp
+	89 84 24 04 00 00 00 	mov    %eax,0x4(%esp)
+	89 85 08 00 00 00    	mov    %eax,0x8(%ebp)
+	89 84 8d 0c 00 00 00 	mov    %eax,0xc(%ebp,%ecx,4)
+	89 82 04 00 00 00    	mov    %eax,0x4(%edx)
+	89 82 08 00 00 00    	mov    %eax,0x8(%edx)
+	89 84 8a 0c 00 00 00 	mov    %eax,0xc(%edx,%ecx,4)
+	89 84 8d 00 00 00 00 	mov    %eax,0x0(%ebp,%ecx,4)
+	89 84 0d 00 00 00 00 	mov    %eax,0x0(%ebp,%ecx,1)
+	89 04 8c             	mov    %eax,(%esp,%ecx,4)
+	89 04 0c             	mov    %eax,(%esp,%ecx,1)
+	89 04 8a             	mov    %eax,(%edx,%ecx,4)
+	89 04 0a             	mov    %eax,(%edx,%ecx,1)
+	8b 84 24 04 00 00 00 	mov    0x4(%esp),%eax
+	8b 85 08 00 00 00    	mov    0x8(%ebp),%eax
+	8b 84 8d 0c 00 00 00 	mov    0xc(%ebp,%ecx,4),%eax
+	8b 84 8d 00 00 00 00 	mov    0x0(%ebp,%ecx,4),%eax
+	8b 84 0d 00 00 00 00 	mov    0x0(%ebp,%ecx,1),%eax
+	b8 00 00 00 00       	mov    $0x0,%eax
+	66 b8 00 00          	mov    $0x0,%ax
+	b0 00                	mov    $0x0,%al
+	b8 01 00 00 00       	mov    $0x1,%eax
+	66 b8 01 00          	mov    $0x1,%ax
+	b0 01                	mov    $0x1,%al
+	c6 00 01             	movb   $0x1,(%eax)
+	c6 80 30 00 00 00 01 	movb   $0x1,0x30(%eax)
+	66 c7 00 01 00       	movw   $0x1,(%eax)
+	66 c7 80 30 00 00 00 	movw   $0x1,0x30(%eax)
+	01 00 
+
+<a>:
+	80 28 01             	subb   $0x1,(%eax)
+	80 a8 30 00 00 00 01 	subb   $0x1,0x30(%eax)
+	66 81 28 01 00       	subw   $0x1,(%eax)
+	66 81 a8 30 00 00 00 	subw   $0x1,0x30(%eax)
+	01 00 
+	80 38 01             	cmpb   $0x1,(%eax)
+	80 b8 30 00 00 00 01 	cmpb   $0x1,0x30(%eax)
+	66 81 38 01 00       	cmpw   $0x1,(%eax)
+	66 81 b8 30 00 00 00 	cmpw   $0x1,0x30(%eax)
+	01 00 
+	8d 85 00 00 00 00    	lea    0x0(%ebp),%eax
+	66 8d 85 00 00 00 00 	lea    0x0(%ebp),%ax
+	50                   	push   %eax
+	66 50                	push   %ax
+	ff 30                	push   (%eax)
+	66 ff 30             	pushw  (%eax)
+	58                   	pop    %eax
+	66 58                	pop    %ax
+	8f 00                	pop    (%eax)
+	66 8f 00             	popw   (%eax)
+	68 00 03 00 00       	push   $0x300
+	66 68 00 03          	pushw  $0x300
+	ff 14 18             	call   *(%eax,%ebx,1)
+	ff 10                	call   *(%eax)
+	ff d0                	call   *%eax
+	e9 00 00 00 00       	jmp    <a+0x62>
+			R_386_PC32	a
+	0f 95 c0             	setne  %al
+	0f 95 00             	setne  (%eax)
+	66 0f b6 c0          	movzbw %al,%ax
+	66 0f b6 00          	movzbw (%eax),%ax
+	66 0f b6 c0          	movzbw %al,%ax
+	66 0f b6 00          	movzbw (%eax),%ax
+	0f b6 c0             	movzbl %al,%eax
+	0f b6 00             	movzbl (%eax),%eax
+	0f b6 c0             	movzbl %al,%eax
+	0f b6 00             	movzbl (%eax),%eax
+	0f b7 c0             	movzwl %ax,%eax
+	0f b7 00             	movzwl (%eax),%eax
+	0f b7 c0             	movzwl %ax,%eax
+	0f b7 00             	movzwl (%eax),%eax
+	f6 e1                	mul    %cl
+	66 f7 e1             	mul    %cx
+	f7 e1                	mul    %ecx
+	f6 e9                	imul   %cl
+	66 f7 e9             	imul   %cx
+	f7 e9                	imul   %ecx
+	66 0f af ca          	imul   %dx,%cx
+	66 0f af 10          	imul   (%eax),%dx
+	0f af ca             	imul   %edx,%ecx
+	0f af 10             	imul   (%eax),%edx
+	d2 e0                	shl    %cl,%al
+	d2 e8                	shr    %cl,%al
+	d2 f8                	sar    %cl,%al
+	d2 f0                	shl    %cl,%al
+	66 d3 e0             	shl    %cl,%ax
+	66 d3 e8             	shr    %cl,%ax
+	66 d3 f8             	sar    %cl,%ax
+	66 d3 f0             	shl    %cl,%ax
+	d3 e0                	shl    %cl,%eax
+	d3 e8                	shr    %cl,%eax
+	d3 f8                	sar    %cl,%eax
+	d3 f0                	shl    %cl,%eax
+	c0 e0 02             	shl    $0x2,%al
+	c0 e8 02             	shr    $0x2,%al
+	c0 f8 02             	sar    $0x2,%al
+	c0 f0 02             	shl    $0x2,%al
+	66 c1 e0 02          	shl    $0x2,%ax
+	66 c1 e8 02          	shr    $0x2,%ax
+	66 c1 f8 02          	sar    $0x2,%ax
+	66 c1 f0 02          	shl    $0x2,%ax
+	c1 e0 02             	shl    $0x2,%eax
+	c1 e8 02             	shr    $0x2,%eax
+	c1 f8 02             	sar    $0x2,%eax
+	c1 f0 02             	shl    $0x2,%eax

@@ -1003,6 +1003,27 @@ void tacc_asm_emit_reloc_a(struct tacc_asm_state *state,
     tacc_elf_relocation_list_push(state->current_section->relocations, reloc);
 }
 
+void tacc_asm_emit_reloc(struct tacc_asm_state *state,
+                         struct tacc_asm_symbol *symbol,
+                         uint8_t reloc_type) {
+    struct tacc_elf_symbol *sym;
+    struct tacc_elf_relocation *reloc;
+
+    sym =
+        tacc_asm_resolve_symbol(state, tacc_dynstring_as_str(symbol->name), 0);
+    reloc = tacc_elf_relocation_new();
+    reloc->symbol = sym;
+    reloc->reloc_type = reloc_type;
+    reloc->addend = NULL;
+    reloc->modified_offset =
+        (uint32_t) tacc_buf_len(state->current_section->content);
+
+    if (state->current_section->relocations == NULL) {
+        state->current_section->relocations = tacc_elf_relocation_list_new();
+    }
+    tacc_elf_relocation_list_push(state->current_section->relocations, reloc);
+}
+
 void taas_assemble(struct tacc_file *in_file, FILE *out_file) {
     struct tacc_string *key;
     struct tacc_asm_target *target;
