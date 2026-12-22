@@ -20,7 +20,7 @@ for case_dir in ./"$TACC_TARGET"/cases/*; do
         ok=false
         continue
     fi
-    if ! "$OBJDUMP" -D --no-addresses "$RUN_TMP/test.o" | tail -n+3 > "$RUN_TMP/out.log"; then
+    if ! "$OBJDUMP" -D -r --no-addresses "$RUN_TMP/test.o" | tail -n+3 > "$RUN_TMP/out.log"; then
         echo "OBJDUMP $case_dir/test.o: fail"
         ok=false
         continue
