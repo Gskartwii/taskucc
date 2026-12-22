@@ -113,3 +113,10 @@ imulb %cl
 imulw %cx
 imull %ecx
 imulq %rcx
+
+imulw %dx, %cx
+imulw (%rax), %dx
+imull %edx, %ecx
+imull (%rax), %edx
+imulq %rdx, %rcx
+imulq (%rax), %rdx
