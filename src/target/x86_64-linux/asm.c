@@ -92,6 +92,7 @@ enum tacc_target_asm_stmt {
     INSTR_JUMP_CC,
     INSTR_JUMP,
     INSTR_RET,
+    INSTR_SHIFT,
     INSTR_SET_CC,
     INSTR_MOVAPS,
 
@@ -895,6 +896,14 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case INSTR_MOVAPS:
         tacc_target_asm_emit_movaps(stmt, state);
         break;
+    case INSTR_SHIFT:
+        tacc_target_asm_emit_modrm_rm(
+            0xD2 | op_mask,
+            (uint8_t) (tacc_asm_stmt_get_i32(stmt, 1)),
+            tacc_asm_stmt_get_sub(stmt, 2),
+            rex_init,
+            state);
+        break;
     default:
         tacc_assert(ASSERT_ICE, 0, "I don't know this instruction...");
         break;
@@ -1207,6 +1216,58 @@ static void tacc_target_asm_form_bwlq_sib(struct tacc_asm_matcher *matcher,
     if ((width & ASM_WIDTH_Q) != 0) {
         tacc_asm_form(matcher, key_q, "%d %?", insn | INSTRFLAG_REXW, "@sib");
     }
+}
+
+static void tacc_target_asm_produce_shifts(struct tacc_asm_matcher *matcher,
+                                           uint32_t reg_op,
+                                           const char *key,
+                                           const char *key_b,
+                                           const char *key_w,
+                                           const char *key_l,
+                                           const char *key_q) {
+    tacc_asm_form(matcher,
+                  key_b,
+                  "%d %d %% cl, %?",
+                  INSTR_SHIFT | INSTRFLAG_ALT,
+                  reg_op,
+                  "@sib");
+    tacc_target_asm_form_2(matcher,
+                           key_b,
+                           key,
+                           "%d %d %% cl, %?",
+                           INSTR_SHIFT | INSTRFLAG_ALT,
+                           reg_op,
+                           "@reg8");
+    tacc_asm_form(matcher,
+                  key_w,
+                  "%d %d %% cl, %?",
+                  INSTR_SHIFT | INSTRFLAG_66,
+                  reg_op,
+                  "@sib");
+    tacc_target_asm_form_2(matcher,
+                           key_w,
+                           key,
+                           "%d %d %% cl, %?",
+                           INSTR_SHIFT | INSTRFLAG_66,
+                           reg_op,
+                           "@reg16");
+    tacc_asm_form(
+        matcher, key_l, "%d %d %% cl, %?", INSTR_SHIFT, reg_op, "@sib");
+    tacc_target_asm_form_2(
+        matcher, key_l, key, "%d %d %% cl, %?", INSTR_SHIFT, reg_op, "@reg32");
+    tacc_asm_form(matcher,
+                  key_q,
+                  "%d %d %% cl, %?",
+                  INSTR_SHIFT | INSTRFLAG_REXW,
+                  reg_op,
+                  "@sib");
+    tacc_target_asm_form_2(matcher,
+                           key_q,
+                           key,
+                           "%d %d %% cl, %?",
+                           INSTR_SHIFT | INSTRFLAG_REXW,
+                           reg_op,
+                           "@reg64");
 }
 
 #define GEN_BWLQS(base_name)                                              \
@@ -1522,4 +1583,9 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, INSTR_IMUL_REG2, ASM_WIDTH_WLQ, GEN_BWLQS("imul"));
     tacc_target_asm_form_bwlq_sib_r(
         matcher, INSTR_IMUL_REG2, ASM_WIDTH_WLQ, GEN_BWLQS("imul"));
+
+    tacc_target_asm_produce_shifts(matcher, 4, GEN_BWLQS("shl"));
+    tacc_target_asm_produce_shifts(matcher, 5, GEN_BWLQS("shr"));
+    tacc_target_asm_produce_shifts(matcher, 6, GEN_BWLQS("sal"));
+    tacc_target_asm_produce_shifts(matcher, 7, GEN_BWLQS("sar"));
 }

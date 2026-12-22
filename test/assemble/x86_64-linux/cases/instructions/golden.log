@@ -133,3 +133,19 @@ Disassembly of section .text:
 	0f af 10             	imul   (%rax),%edx
 	48 0f af ca          	imul   %rdx,%rcx
 	48 0f af 10          	imul   (%rax),%rdx
+	d2 e0                	shl    %cl,%al
+	d2 e8                	shr    %cl,%al
+	d2 f8                	sar    %cl,%al
+	d2 f0                	shl    %cl,%al
+	66 d3 e0             	shl    %cl,%ax
+	66 d3 e8             	shr    %cl,%ax
+	66 d3 f8             	sar    %cl,%ax
+	66 d3 f0             	shl    %cl,%ax
+	d3 e0                	shl    %cl,%eax
+	d3 e8                	shr    %cl,%eax
+	d3 f8                	sar    %cl,%eax
+	d3 f0                	shl    %cl,%eax
+	48 d3 e0             	shl    %cl,%rax
+	48 d3 e8             	shr    %cl,%rax
+	48 d3 f8             	sar    %cl,%rax
+	48 d3 f0             	shl    %cl,%rax

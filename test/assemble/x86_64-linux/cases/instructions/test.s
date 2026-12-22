@@ -120,3 +120,20 @@ imull %edx, %ecx
 imull (%rax), %edx
 imulq %rdx, %rcx
 imulq (%rax), %rdx
+
+shlb %cl, %al
+shrb %cl, %al
+sarb %cl, %al
+salb %cl, %al
+shlw %cl, %ax
+shrw %cl, %ax
+sarw %cl, %ax
+salw %cl, %ax
+shll %cl, %eax
+shrl %cl, %eax
+sarl %cl, %eax
+sall %cl, %eax
+shlq %cl, %rax
+shrq %cl, %rax
+sarq %cl, %rax
+salq %cl, %rax
