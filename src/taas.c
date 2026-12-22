@@ -375,6 +375,8 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
                         expr->name == NULL,
                         "output byte-sized symbol expression");
             tacc_asm_out8(state, expr->offset->low & 0xFF);
+            tacc_asm_symbol_free(expr);
+            expr = NULL;
             tacc_file_iter_eat_ws_no_newlines(iter);
         } while (tacc_file_iter_accept_ch(iter, ','));
         return;
