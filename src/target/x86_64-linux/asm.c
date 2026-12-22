@@ -132,8 +132,10 @@ static void tacc_target_asm_emit_pcrel32(struct tacc_asm_state *state,
 
 enum tacc_target_asm_stmt {
     INSTR_MOV_REG,
+    INSTR_ADD_REG,
     INSTR_SUB_REG,
     INSTR_MOV_IMM,
+    INSTR_ADD_IMM,
     INSTR_SUB_IMM,
     INSTR_LEA,
     INSTR_PUSH_REG,
@@ -689,6 +691,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case INSTR_MOV_REG:
         tacc_target_asm_emit_modrm(stmt, 0x88, state);
         break;
+    case INSTR_ADD_REG:
+        tacc_target_asm_emit_modrm(stmt, 0, state);
+        break;
     case INSTR_SUB_REG:
         tacc_target_asm_emit_modrm(stmt, 0x28, state);
         break;
@@ -713,6 +718,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         break;
     case INSTR_MOV_IMM:
         tacc_target_asm_emit_mov_imm(stmt, state);
+        break;
+    case INSTR_ADD_IMM:
+        tacc_target_asm_emit_imm_r_sib(stmt, state, 0x80, 0);
         break;
     case INSTR_SUB_IMM:
         tacc_target_asm_emit_imm_r_sib(stmt, state, 0x80, 5);
@@ -1120,6 +1128,12 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_form_bwlq_sib_r(
         matcher, INSTR_MOV_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_rr(
+        matcher, INSTR_ADD_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
+    tacc_target_asm_form_bwlq_r_sib(
+        matcher, INSTR_ADD_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
+    tacc_target_asm_form_bwlq_sib_r(
+        matcher, INSTR_ADD_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
+    tacc_target_asm_form_bwlq_rr(
         matcher, INSTR_SUB_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_SUB_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
@@ -1129,6 +1143,10 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, INSTR_MOV_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_imm_sib(
         matcher, INSTR_MOV_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
+    tacc_target_asm_form_bwlq_imm_r(
+        matcher, INSTR_ADD_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
+    tacc_target_asm_form_bwlq_imm_sib(
+        matcher, INSTR_ADD_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
     tacc_target_asm_form_bwlq_imm_r(
         matcher, INSTR_SUB_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
     tacc_target_asm_form_bwlq_imm_sib(
