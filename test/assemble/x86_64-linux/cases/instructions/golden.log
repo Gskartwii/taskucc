@@ -61,6 +61,11 @@ Disassembly of section .text:
 	66 81 28 01 00       	subw   $0x1,(%rax)
 	66 81 a8 30 00 00 00 	subw   $0x1,0x30(%rax)
 	01 00 
+	80 38 01             	cmpb   $0x1,(%rax)
+	80 b8 30 00 00 00 01 	cmpb   $0x1,0x30(%rax)
+	66 81 38 01 00       	cmpw   $0x1,(%rax)
+	66 81 b8 30 00 00 00 	cmpw   $0x1,0x30(%rax)
+	01 00 
 	48 8d 85 00 00 00 00 	lea    0x0(%rbp),%rax
 	67 48 8d 85 00 00 00 	lea    0x0(%ebp),%rax
 	00 
@@ -82,5 +87,5 @@ Disassembly of section .text:
 	ff 14 18             	call   *(%rax,%rbx,1)
 	ff 10                	call   *(%rax)
 	ff d0                	call   *%rax
-	e9 00 00 00 00       	jmp    <a+0x72>
+	e9 00 00 00 00       	jmp    <a+0x8a>
 			R_X86_64_PC32	a-0x4

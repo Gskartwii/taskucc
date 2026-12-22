@@ -44,6 +44,11 @@ subb $1, 0x30(%rax)
 subw $1, (%rax)
 subw $1, 0x30(%rax)
 
+cmpb $1, (%rax)
+cmpb $1, 0x30(%rax)
+cmpw $1, (%rax)
+cmpw $1, 0x30(%rax)
+
 leaq (%rbp), %rax
 leaq (%ebp), %rax
 leal (%rbp), %eax

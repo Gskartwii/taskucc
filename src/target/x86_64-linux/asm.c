@@ -142,6 +142,8 @@ enum tacc_target_asm_stmt {
     INSTR_PUSH_IMM,
     INSTR_TEST_REG,
     INSTR_TEST_IMM,
+    INSTR_CMP_REG,
+    INSTR_CMP_IMM,
     INSTR_CALL_INDIRECT,
     INSTR_JUMP_CC,
     INSTR_JUMP,
@@ -709,6 +711,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         }
         tacc_target_asm_emit_modrm(stmt, 0x84, state);
         break;
+    case INSTR_CMP_REG:
+        tacc_target_asm_emit_modrm(stmt, 0x38, state);
+        break;
     case INSTR_LEA:
         tacc_target_asm_emit_sib_r(
             tacc_asm_stmt_get_sub(stmt, 2),
@@ -725,6 +730,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         break;
     case INSTR_SUB_IMM:
         tacc_target_asm_emit_imm_r_sib(stmt, state, 0x80, 5);
+        break;
+    case INSTR_CMP_IMM:
+        tacc_target_asm_emit_imm_r_sib(stmt, state, 0x80, 7);
         break;
     case INSTR_PUSH_REG:
         tacc_target_asm_emit_push_reg(stmt, state);
@@ -1175,6 +1183,16 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, INSTR_TEST_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
     tacc_target_asm_form_bwlq_imm_sib(
         matcher, INSTR_TEST_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
+    tacc_target_asm_form_bwlq_rr(
+        matcher, INSTR_CMP_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
+    tacc_target_asm_form_bwlq_r_sib(
+        matcher, INSTR_CMP_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
+    tacc_target_asm_form_bwlq_sib_r(
+        matcher, INSTR_CMP_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
+    tacc_target_asm_form_bwlq_imm_r(
+        matcher, INSTR_CMP_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
+    tacc_target_asm_form_bwlq_imm_sib(
+        matcher, INSTR_CMP_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
 
     tacc_target_asm_form_bwlq_sib_r(
         matcher, INSTR_LEA, ASM_WIDTH_WLQ, GEN_BWLQS("lea"));
