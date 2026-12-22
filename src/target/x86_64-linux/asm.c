@@ -1465,13 +1465,19 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "sete", "%d %d %?", INSTR_SET_CC, 4, "@sib");
     tacc_asm_form(matcher, "setne", "%d %d %?", INSTR_SET_CC, 5, "@reg8");
     tacc_asm_form(matcher, "setne", "%d %d %?", INSTR_SET_CC, 5, "@sib");
+    tacc_asm_form(matcher, "setl", "%d %d %?", INSTR_SET_CC, 12, "@reg8");
+    tacc_asm_form(matcher, "setl", "%d %d %?", INSTR_SET_CC, 12, "@sib");
     tacc_asm_form(matcher, "setge", "%d %d %?", INSTR_SET_CC, 13, "@reg8");
     tacc_asm_form(matcher, "setge", "%d %d %?", INSTR_SET_CC, 13, "@sib");
     tacc_asm_form(matcher, "setle", "%d %d %?", INSTR_SET_CC, 14, "@reg8");
     tacc_asm_form(matcher, "setle", "%d %d %?", INSTR_SET_CC, 14, "@sib");
+    tacc_asm_form(matcher, "setg", "%d %d %?", INSTR_SET_CC, 15, "@reg8");
+    tacc_asm_form(matcher, "setg", "%d %d %?", INSTR_SET_CC, 15, "@sib");
 
     tacc_asm_form(matcher, "je", "%d %d %E", INSTR_JUMP_CC, 4);
     tacc_asm_form(matcher, "jz", "%d %d %E", INSTR_JUMP_CC, 4);
+    tacc_asm_form(matcher, "jne", "%d %d %E", INSTR_JUMP_CC, 5);
+    tacc_asm_form(matcher, "jnz", "%d %d %E", INSTR_JUMP_CC, 5);
     tacc_asm_form(matcher, "jmp", "%d %E", INSTR_JUMP);
 
     tacc_asm_form(matcher, "ret", "%d", INSTR_RET);
