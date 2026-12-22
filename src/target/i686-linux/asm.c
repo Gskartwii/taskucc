@@ -237,10 +237,8 @@ static void tacc_target_asm_emit_mem_op(struct tacc_asm_statement *rm_op,
     switch (sib_form) {
     case SIB_ABS:
         mod = 0;
-        rm = ASM_REG_ESP;
-        sib_scale = NULL;
-        sib_base = ASM_REG_EBP;
-        sib_index = ASM_REG_ESP;
+        encode_sib = 0;
+        rm = ASM_REG_EBP;
         break;
 
     case SIB_ABS_INDEX:
