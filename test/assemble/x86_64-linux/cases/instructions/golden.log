@@ -44,6 +44,16 @@ Disassembly of section .text:
 	b8 01 00 00 00       	mov    $0x1,%eax
 	66 b8 01 00          	mov    $0x1,%ax
 	b0 01                	mov    $0x1,%al
+	c6 00 01             	movb   $0x1,(%rax)
+	c6 80 30 00 00 00 01 	movb   $0x1,0x30(%rax)
+	66 c7 00 01 00       	movw   $0x1,(%rax)
+	66 c7 80 30 00 00 00 	movw   $0x1,0x30(%rax)
+	01 00 
+	80 28 01             	subb   $0x1,(%rax)
+	80 a8 30 00 00 00 01 	subb   $0x1,0x30(%rax)
+	66 81 28 01 00       	subw   $0x1,(%rax)
+	66 81 a8 30 00 00 00 	subw   $0x1,0x30(%rax)
+	01 00 
 	48 8d 85 00 00 00 00 	lea    0x0(%rbp),%rax
 	67 48 8d 85 00 00 00 	lea    0x0(%ebp),%rax
 	00 

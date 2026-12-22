@@ -30,6 +30,15 @@ movq $1, %rax
 movl $1, %eax
 movw $1, %ax
 movb $1, %al
+movb $1, (%rax)
+movb $1, 0x30(%rax)
+movw $1, (%rax)
+movw $1, 0x30(%rax)
+
+subb $1, (%rax)
+subb $1, 0x30(%rax)
+subw $1, (%rax)
+subw $1, 0x30(%rax)
 
 leaq (%rbp), %rax
 leaq (%ebp), %rax
