@@ -11,6 +11,11 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
     return target;
 }
 
+void tacc_target_asm_output_8byte(struct tacc_asm_state *state,
+                                  struct tacc_asm_symbol *sym) {
+    tacc_assert(ASSERT_TODO, 0, ".8byte");
+}
+
 tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
                                      struct tacc_asm_match_action *action,
                                      struct tacc_file_iter *iter,

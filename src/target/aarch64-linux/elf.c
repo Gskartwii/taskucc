@@ -23,3 +23,7 @@ void tacc_target_elf_output_xword(struct tacc_buf *buf, uint32_t xword) {
 void tacc_target_elf_output_off(struct tacc_buf *buf, uint32_t offset) {
     tacc_buf_w64(buf, offset, 0);
 }
+
+tacc_bool tacc_target_elf_is_rela(void) {
+    return 1;
+}
