@@ -108,6 +108,8 @@ enum tacc_target_asm_stmt {
     INSTR_SHIFT_IMM,
     INSTR_SET_CC,
     INSTR_MOVAPS,
+    INSTR_NOT,
+    INSTR_NEG,
 
     INSTRFLAG_66 = 0x1000000,
     INSTRFLAG_REXW = 0x2000000,
@@ -952,6 +954,14 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_emit_modrm_rm(
             0xF6 | op_mask, 6, tacc_asm_stmt_get_sub(stmt, 1), rex_init, state);
         break;
+    case INSTR_NEG:
+        tacc_target_asm_emit_modrm_rm(
+            0xF6 | op_mask, 3, tacc_asm_stmt_get_sub(stmt, 1), rex_init, state);
+        break;
+    case INSTR_NOT:
+        tacc_target_asm_emit_modrm_rm(
+            0xF6 | op_mask, 2, tacc_asm_stmt_get_sub(stmt, 1), rex_init, state);
+        break;
     case INSTR_IMUL_REG2:
         tacc_target_asm_emit_modrm_rm(
             0x0FAF,
@@ -1768,4 +1778,13 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_produce_shifts(matcher, 5, GEN_BWLQS("shr"));
     tacc_target_asm_produce_shifts(matcher, 6, GEN_BWLQS("sal"));
     tacc_target_asm_produce_shifts(matcher, 7, GEN_BWLQS("sar"));
+
+    tacc_target_asm_form_bwlq_r(
+        matcher, INSTR_NOT, ASM_WIDTH_BWLQ, GEN_BWLQS("not"));
+    tacc_target_asm_form_bwlq_sib(
+        matcher, INSTR_NOT, ASM_WIDTH_BWLQ, GEN_BWLQS("not"));
+    tacc_target_asm_form_bwlq_r(
+        matcher, INSTR_NEG, ASM_WIDTH_BWLQ, GEN_BWLQS("neg"));
+    tacc_target_asm_form_bwlq_sib(
+        matcher, INSTR_NEG, ASM_WIDTH_BWLQ, GEN_BWLQS("neg"));
 }
