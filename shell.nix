@@ -14,6 +14,7 @@ in
       gdb
       perf
       pkgsCross.riscv64-musl.buildPackages.gdb
+      pkgsCross.riscv64-musl.buildPackages.binutils
       pkgsCross.aarch64-multiplatform.buildPackages.gdb
       pkgsi686Cross.buildPackages.gdb
       rr
