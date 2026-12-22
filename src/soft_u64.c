@@ -1,4 +1,5 @@
 #include "soft_u64.h"
+#include "util.h"
 
 struct tacc_u64 *tacc_u64_new(void) {
     struct tacc_u64 *u64;
@@ -464,4 +465,11 @@ void tacc_u64_sext(struct tacc_u64 *dst, struct tacc_u64 *src, int to_width) {
 void tacc_u64_zext(struct tacc_u64 *dst, struct tacc_u64 *src, int to_width) {
     tacc_u64_lsh_n(dst, src, 64 - to_width);
     tacc_u64_rsh_n(dst, dst, 64 - to_width);
+}
+
+tacc_bool tacc_u64_is_sexted_32(struct tacc_u64 *num) {
+    if ((num->low >> 31) != 0) {
+        return IS_U32_MAX(num->high);
+    }
+    return num->high == 0;
 }

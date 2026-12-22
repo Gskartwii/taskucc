@@ -14,6 +14,21 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
     return target;
 }
 
+static void tacc_target_asm_out64_le(struct tacc_asm_state *state,
+                                     struct tacc_asm_symbol *symbol) {
+    if (symbol->name == NULL) {
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 8));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 16));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->low >> 24));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->high));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 8));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 16));
+        tacc_asm_out8(state, (uint8_t) (symbol->offset->high >> 24));
+        return;
+    }
+    tacc_assert(ASSERT_TODO, 0, "symbol relocations");
+}
 static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
                                      struct tacc_asm_symbol *symbol) {
     if (symbol->name == NULL) {
@@ -46,8 +61,10 @@ static void tacc_target_asm_out_le(struct tacc_asm_state *state,
         tacc_target_asm_out16_le(state, symbol);
         break;
     case 32:
-    case 64:
         tacc_target_asm_out32_le(state, symbol);
+        break;
+    case 64:
+        tacc_target_asm_out64_le(state, symbol);
         break;
     default:
         tacc_assert(ASSERT_ICE, 0, "bad width");
@@ -544,6 +561,9 @@ static void tacc_target_asm_emit_imm_r_sib(struct tacc_asm_statement *stmt,
         tacc_target_asm_emit_rr(
             reg_op, tacc_asm_stmt_get_reg(to_op), final_op, rex, state);
     }
+    if (width > 32) {
+        width = 32;
+    }
     tacc_target_asm_out_le(state, width, from_op);
 }
 
@@ -573,6 +593,13 @@ static void tacc_target_asm_emit_mov_imm(struct tacc_asm_statement *stmt,
             }
             op = 0xB8;
         }
+        if (width == 64 && (!tacc_u64_is_sexted_32(from_op->offset) ||
+                            from_op->name != NULL)) {
+            rex = rex | 0x48;
+        } else if (width > 32) {
+            width = 32;
+        }
+
         tacc_target_asm_output_rex(state, rex);
         tacc_asm_out8(state, (uint8_t) (op + (to_reg & 7)));
         tacc_target_asm_out_le(state, width, from_op);
@@ -1070,6 +1097,14 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, INSTR_SUB_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
     tacc_target_asm_form_bwlq_imm_sib(
         matcher, INSTR_SUB_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
+
+    tacc_target_asm_form_2(matcher,
+                           "movabsq",
+                           "movabs",
+                           "%d %d $ %E, %?",
+                           INSTR_MOV_IMM,
+                           ASM_WIDTH_Q,
+                           "@reg64");
 
     tacc_target_asm_form_bwlq_rr(
         matcher, INSTR_TEST_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));

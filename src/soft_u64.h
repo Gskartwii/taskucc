@@ -154,4 +154,7 @@ void tacc_u64_sext(struct tacc_u64 *dst, struct tacc_u64 *src, int to_width);
  */
 void tacc_u64_zext(struct tacc_u64 *dst, struct tacc_u64 *src, int to_width);
 
+/* If the high half equals the sign extension of the low half, return true. */
+tacc_bool tacc_u64_is_sexted_32(struct tacc_u64 *num);
+
 #endif

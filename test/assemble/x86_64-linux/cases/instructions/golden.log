@@ -49,6 +49,8 @@ Disassembly of section .text:
 	66 c7 00 01 00       	movw   $0x1,(%rax)
 	66 c7 80 30 00 00 00 	movw   $0x1,0x30(%rax)
 	01 00 
+	48 b8 00 00 00 00 00 	movabs $0xf0000000000,%rax
+	0f 00 00 
 	80 28 01             	subb   $0x1,(%rax)
 	80 a8 30 00 00 00 01 	subb   $0x1,0x30(%rax)
 	66 81 28 01 00       	subw   $0x1,(%rax)
