@@ -91,3 +91,25 @@ Disassembly of section .text:
 			R_X86_64_PC32	a-0x4
 	0f 95 c0             	setne  %al
 	0f 95 00             	setne  (%rax)
+	66 0f b6 c0          	movzbw %al,%ax
+	66 0f b6 00          	movzbw (%rax),%ax
+	66 0f b6 c0          	movzbw %al,%ax
+	66 0f b6 00          	movzbw (%rax),%ax
+	0f b6 c0             	movzbl %al,%eax
+	0f b6 00             	movzbl (%rax),%eax
+	0f b6 c0             	movzbl %al,%eax
+	0f b6 00             	movzbl (%rax),%eax
+	48 0f b6 c0          	movzbq %al,%rax
+	48 0f b6 00          	movzbq (%rax),%rax
+	48 0f b6 c0          	movzbq %al,%rax
+	48 0f b6 00          	movzbq (%rax),%rax
+	0f b7 c0             	movzwl %ax,%eax
+	0f b7 00             	movzwl (%rax),%eax
+	0f b7 c0             	movzwl %ax,%eax
+	0f b7 00             	movzwl (%rax),%eax
+	48 0f b7 c0          	movzwq %ax,%rax
+	48 0f b7 00          	movzwq (%rax),%rax
+	48 0f b7 c0          	movzwq %ax,%rax
+	48 0f b7 00          	movzwq (%rax),%rax
+	48 63 c0             	movslq %eax,%rax
+	48 63 00             	movslq (%rax),%rax

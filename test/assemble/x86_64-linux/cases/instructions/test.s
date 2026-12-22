@@ -75,3 +75,28 @@ jmp a
 
 setne %al
 setne (%rax)
+
+movzbw %al, %ax
+movzbw (%rax), %ax
+movsbw %al, %ax
+movsbw (%rax), %ax
+movzbl %al, %eax
+movzbl (%rax), %eax
+movsbl %al, %eax
+movsbl (%rax), %eax
+movzbq %al, %rax
+movzbq (%rax), %rax
+movsbq %al, %rax
+movsbq (%rax), %rax
+
+movzwl %ax, %eax
+movzwl (%rax), %eax
+movswl %ax, %eax
+movswl (%rax), %eax
+movzwq %ax, %rax
+movzwq (%rax), %rax
+movswq %ax, %rax
+movswq (%rax), %rax
+
+movslq %eax, %rax
+movslq (%rax), %rax
