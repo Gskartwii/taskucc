@@ -14,7 +14,7 @@
         ${lib.strings.concatMapStringsSep "\n" (file: ''
             $TASKU -c -S ${file} -I${../tasku-libc/include} -o ${toXFile ".s" file} \
               || (echo failed to produce: ${file}; exit 1)
-            $CC -o ${toXFile ".o" file} -c ${toXFile ".s" file} \
+            $STAGE_AS -o ${toXFile ".o" file} -c ${toXFile ".s" file} \
                || (echo failed to produce .o: ${file}; exit 1)
           '')
           srcFiles}
@@ -24,7 +24,13 @@
         mkdir -p $out/bin
         cp tasku $out/bin/tasku-tasku
       '';
-      env.TASKU = lib.getExe compiler;
+      env = {
+        TASKU = lib.getExe compiler;
+        STAGE_AS =
+          if stdenv.hostPlatform == "x86_64-linux"
+          then lib.getExe compiler
+          else "${stdenv.cc.targetPrefix}as";
+      };
       dontStrip = true;
       meta.mainProgram = "tasku-tasku";
     };

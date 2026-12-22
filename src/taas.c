@@ -625,7 +625,13 @@ static struct tacc_asm_symbol *tacc_asm_match_unary(
 static struct tacc_asm_symbol *
 tacc_asm_match_expr(struct tacc_file_iter *iter, struct tacc_asm_state *state) {
     /* TODO: parse binary expressions */
-    return tacc_asm_match_unary(iter, state);
+    struct tacc_asm_symbol *sym;
+
+    sym = tacc_asm_match_unary(iter, state);
+    /* TODO XXX HACK */
+    tacc_file_iter_accept_tok(iter, "+0");
+
+    return sym;
 }
 
 tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
