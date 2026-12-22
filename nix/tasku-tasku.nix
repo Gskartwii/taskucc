@@ -29,7 +29,7 @@
         STAGE_AS =
           if stdenv.hostPlatform == "x86_64-linux"
           then lib.getExe compiler
-          else "${stdenv.cc.targetPrefix}as";
+          else "${stdenv.cc.targetPrefix}gcc";
       };
       dontStrip = true;
       meta.mainProgram = "tasku-tasku";
