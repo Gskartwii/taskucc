@@ -127,9 +127,9 @@ Disassembly of section .text:
 	66 f7 e9             	imul   %cx
 	f7 e9                	imul   %ecx
 	48 f7 e9             	imul   %rcx
-	66 0f af d1          	imul   %cx,%dx
+	66 0f af ca          	imul   %dx,%cx
 	66 0f af 10          	imul   (%rax),%dx
-	0f af d1             	imul   %ecx,%edx
+	0f af ca             	imul   %edx,%ecx
 	0f af 10             	imul   (%rax),%edx
-	48 0f af d1          	imul   %rcx,%rdx
+	48 0f af ca          	imul   %rdx,%rcx
 	48 0f af 10          	imul   (%rax),%rdx

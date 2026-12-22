@@ -67,9 +67,12 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
 
 enum tacc_target_asm_stmt {
     INSTR_MOV_REG,
+    INSTR_MOV_FROM,
     INSTR_MOVX,
     INSTR_ADD_REG,
+    INSTR_ADD_FROM,
     INSTR_SUB_REG,
+    INSTR_SUB_FROM,
     INSTR_MUL_AX,
     INSTR_IMUL_AX,
     INSTR_IMUL_REG2,
@@ -83,6 +86,7 @@ enum tacc_target_asm_stmt {
     INSTR_TEST_REG,
     INSTR_TEST_IMM,
     INSTR_CMP_REG,
+    INSTR_CMP_FROM,
     INSTR_CMP_IMM,
     INSTR_CALL_INDIRECT,
     INSTR_JUMP_CC,
@@ -490,37 +494,20 @@ static void tacc_target_asm_emit_sib_r(struct tacc_asm_statement *rm_op,
     tacc_target_asm_emit_mem_op(rex, rm_op, reg, base_op, state);
 }
 
-static void tacc_target_asm_emit_modrm(struct tacc_asm_statement *stmt,
-                                       uint32_t base_op,
-                                       uint8_t rex_init,
-                                       struct tacc_asm_state *state) {
-    struct tacc_asm_statement *from_op;
-    struct tacc_asm_statement *to_op;
+static void tacc_target_asm_emit_modrm_rm(uint32_t base_op,
+                                          uint8_t reg,
+                                          struct tacc_asm_statement *rm_op,
+                                          uint8_t rex_init,
+                                          struct tacc_asm_state *state) {
     uint8_t rex;
-
-    from_op = tacc_asm_stmt_get_sub(stmt, 1);
-    to_op = tacc_asm_stmt_get_sub(stmt, 2);
 
     rex = rex_init;
 
-    if (tacc_asm_stmt_is_reg(from_op) && tacc_asm_stmt_is_reg(to_op)) {
-        tacc_target_asm_emit_rr(tacc_asm_stmt_get_reg(from_op),
-                                tacc_asm_stmt_get_reg(to_op),
-                                base_op,
-                                rex,
-                                state);
-    } else if (tacc_asm_stmt_is_sib(from_op)) {
-        tacc_target_asm_emit_sib_r(from_op,
-                                   (uint8_t) (tacc_asm_stmt_get_reg(to_op)),
-                                   base_op | 2,
-                                   rex,
-                                   state);
-    } else if (tacc_asm_stmt_is_sib(to_op)) {
-        tacc_target_asm_emit_sib_r(to_op,
-                                   (uint8_t) (tacc_asm_stmt_get_reg(from_op)),
-                                   base_op,
-                                   rex,
-                                   state);
+    if (tacc_asm_stmt_is_reg(rm_op)) {
+        tacc_target_asm_emit_rr(
+            reg, tacc_asm_stmt_get_reg(rm_op), base_op, rex, state);
+    } else if (tacc_asm_stmt_is_sib(rm_op)) {
+        tacc_target_asm_emit_sib_r(rm_op, reg, base_op, rex, state);
     } else {
         tacc_assert(ASSERT_ICE, 0, "I don't know this kind of modrm");
     }
@@ -768,17 +755,47 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     imm_flags = flags & INSTRFLAG_IMM_WIDTH;
 
     switch ((enum tacc_target_asm_stmt)(kind & ~flags)) {
+    case INSTR_ADD_FROM:
+    case INSTR_MOV_FROM:
+    case INSTR_SUB_FROM:
+    case INSTR_CMP_FROM:
+        op_mask = op_mask | 2;
+        tacc_asm_stmt_swap_operands(stmt, 1, 2);
+        break;
+    default:
+        break;
+    }
+
+    switch ((enum tacc_target_asm_stmt)(kind & ~flags)) {
     case INSTR_MOV_REG:
-        tacc_target_asm_emit_modrm(stmt, 0x88 | op_mask, rex_init, state);
+    case INSTR_MOV_FROM:
+        tacc_target_asm_emit_modrm_rm(
+            0x88 | op_mask,
+            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 1)),
+            tacc_asm_stmt_get_sub(stmt, 2),
+            rex_init,
+            state);
         break;
     case INSTR_MOVX:
         tacc_target_asm_emit_movx(stmt, state, rex_init);
         break;
     case INSTR_ADD_REG:
-        tacc_target_asm_emit_modrm(stmt, 0 | op_mask, rex_init, state);
+    case INSTR_ADD_FROM:
+        tacc_target_asm_emit_modrm_rm(
+            0 | op_mask,
+            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 1)),
+            tacc_asm_stmt_get_sub(stmt, 2),
+            rex_init,
+            state);
         break;
     case INSTR_SUB_REG:
-        tacc_target_asm_emit_modrm(stmt, 0x28 | op_mask, rex_init, state);
+    case INSTR_SUB_FROM:
+        tacc_target_asm_emit_modrm_rm(
+            0x28 | op_mask,
+            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 1)),
+            tacc_asm_stmt_get_sub(stmt, 2),
+            rex_init,
+            state);
         break;
     case INSTR_TEST_REG:
         if (tacc_asm_stmt_is_sib(tacc_asm_stmt_get_sub(stmt, 1))) {
@@ -789,10 +806,21 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
              */
             tacc_asm_stmt_swap_operands(stmt, 1, 2);
         }
-        tacc_target_asm_emit_modrm(stmt, 0x84 | op_mask, rex_init, state);
+        tacc_target_asm_emit_modrm_rm(
+            0x84 | op_mask,
+            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 2)),
+            tacc_asm_stmt_get_sub(stmt, 1),
+            rex_init,
+            state);
         break;
     case INSTR_CMP_REG:
-        tacc_target_asm_emit_modrm(stmt, 0x38 | op_mask, rex_init, state);
+    case INSTR_CMP_FROM:
+        tacc_target_asm_emit_modrm_rm(
+            0x38 | op_mask,
+            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 1)),
+            tacc_asm_stmt_get_sub(stmt, 2),
+            rex_init,
+            state);
         break;
     case INSTR_LEA:
         tacc_target_asm_emit_sib_r(
@@ -849,39 +877,20 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_asm_out8(state, 0xC3);
         break;
     case INSTR_IMUL_AX:
-        if (tacc_asm_stmt_is_sib(tacc_asm_stmt_get_sub(stmt, 1))) {
-            tacc_target_asm_emit_sib_r(tacc_asm_stmt_get_sub(stmt, 1),
-                                       5,
-                                       0xF6 | op_mask,
-                                       rex_init,
-                                       state);
-        } else {
-            tacc_target_asm_emit_rr(
-                5,
-                tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 1)),
-                0xF6 | op_mask,
-                rex_init,
-                state);
-        }
+        tacc_target_asm_emit_modrm_rm(
+            0xF6 | op_mask, 5, tacc_asm_stmt_get_sub(stmt, 1), rex_init, state);
         break;
     case INSTR_MUL_AX:
-        if (tacc_asm_stmt_is_sib(tacc_asm_stmt_get_sub(stmt, 1))) {
-            tacc_target_asm_emit_sib_r(tacc_asm_stmt_get_sub(stmt, 1),
-                                       4,
-                                       0xF6 | op_mask,
-                                       rex_init,
-                                       state);
-        } else {
-            tacc_target_asm_emit_rr(
-                4,
-                tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 1)),
-                0xF6 | op_mask,
-                rex_init,
-                state);
-        }
+        tacc_target_asm_emit_modrm_rm(
+            0xF6 | op_mask, 4, tacc_asm_stmt_get_sub(stmt, 1), rex_init, state);
         break;
     case INSTR_IMUL_REG2:
-        tacc_target_asm_emit_modrm(stmt, 0x0FAF, rex_init, state);
+        tacc_target_asm_emit_modrm_rm(
+            0x0FAF,
+            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, 2)),
+            tacc_asm_stmt_get_sub(stmt, 1),
+            rex_init,
+            state);
         break;
     case INSTR_MOVAPS:
         tacc_target_asm_emit_movaps(stmt, state);
@@ -1375,19 +1384,19 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_MOV_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_MOV_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
+        matcher, INSTR_MOV_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_rr(
         matcher, INSTR_ADD_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_ADD_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
     tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_ADD_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
+        matcher, INSTR_ADD_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
     tacc_target_asm_form_bwlq_rr(
         matcher, INSTR_SUB_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_SUB_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
     tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_SUB_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
+        matcher, INSTR_SUB_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
     tacc_target_asm_form_bwlq_imm_r(
         matcher, INSTR_MOV_IMM, ASM_WIDTH_BWL, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_imm_sib(
@@ -1429,7 +1438,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_CMP_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
     tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_CMP_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
+        matcher, INSTR_CMP_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
     tacc_target_asm_form_bwlq_imm_r(
         matcher, INSTR_CMP_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
     tacc_target_asm_form_bwlq_imm_sib(
