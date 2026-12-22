@@ -65,3 +65,5 @@ movaps %xmm15, (%rbp)
 callq *(%rax,%rbx)
 callq *(%rax)
 callq *%rax
+
+jmp a

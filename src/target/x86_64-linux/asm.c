@@ -144,6 +144,7 @@ enum tacc_target_asm_stmt {
     INSTR_TEST_IMM,
     INSTR_CALL_INDIRECT,
     INSTR_JUMP_CC,
+    INSTR_JUMP,
     INSTR_MOVAPS,
 };
 
@@ -742,6 +743,10 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_asm_out8(state, 0x80 | (tacc_asm_stmt_get_i32(stmt, 1) & 0xFF));
         tacc_target_asm_emit_pcrel32(state, tacc_asm_stmt_get_symbol(stmt, 2));
         break;
+    case INSTR_JUMP:
+        tacc_asm_out8(state, 0xE9);
+        tacc_target_asm_emit_pcrel32(state, tacc_asm_stmt_get_symbol(stmt, 1));
+        break;
     case INSTR_MOVAPS:
         tacc_target_asm_emit_movaps(stmt, state);
         break;
@@ -1211,6 +1216,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, "callq", "call", "%d * %?", INSTR_CALL_INDIRECT, "@reg64");
 
     tacc_asm_form(matcher, "je", "%d %d %E", INSTR_JUMP_CC, 4);
+    tacc_asm_form(matcher, "jmp", "%d %E", INSTR_JUMP);
 
     tacc_asm_form(
         matcher, "movaps", "%d %?, %?", INSTR_MOVAPS, "@regxmm", "@regxmm");

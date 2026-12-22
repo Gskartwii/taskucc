@@ -82,3 +82,5 @@ Disassembly of section .text:
 	ff 14 18             	call   *(%rax,%rbx,1)
 	ff 10                	call   *(%rax)
 	ff d0                	call   *%rax
+	e9 00 00 00 00       	jmp    <a+0x72>
+			R_X86_64_PC32	a-0x4
