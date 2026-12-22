@@ -35,6 +35,8 @@ movb $1, 0x30(%rax)
 movw $1, (%rax)
 movw $1, 0x30(%rax)
 
+movl $1, %r8d
+
 movq $0xf0000000000, %rax
 movabsq $a, %rax
 a:

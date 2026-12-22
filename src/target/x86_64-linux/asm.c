@@ -625,7 +625,7 @@ static void tacc_target_asm_emit_mov_imm(struct tacc_asm_statement *stmt,
     rex = rex_init;
     if (tacc_asm_stmt_is_reg(to_op)) {
         to_reg = tacc_asm_stmt_get_reg(to_op);
-        to_reg = tacc_target_asm_normalize_reg((uint8_t) to_reg, &rex, 4);
+        to_reg = tacc_target_asm_normalize_reg((uint8_t) to_reg, &rex, 1);
 
         op = 0xB0 | (uint8_t) (op_mask << 3);
         if (width_flags == INSTRFLAG_IMM64) {
