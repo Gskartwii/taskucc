@@ -89,3 +89,5 @@ Disassembly of section .text:
 	ff d0                	call   *%rax
 	e9 00 00 00 00       	jmp    <a+0x8a>
 			R_X86_64_PC32	a-0x4
+	0f 95 c0             	setne  %al
+	0f 95 00             	setne  (%rax)

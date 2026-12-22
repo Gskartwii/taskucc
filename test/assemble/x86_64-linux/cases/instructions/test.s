@@ -72,3 +72,6 @@ callq *(%rax)
 callq *%rax
 
 jmp a
+
+setne %al
+setne (%rax)

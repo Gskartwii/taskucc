@@ -147,6 +147,7 @@ enum tacc_target_asm_stmt {
     INSTR_CALL_INDIRECT,
     INSTR_JUMP_CC,
     INSTR_JUMP,
+    INSTR_SET_CC,
     INSTR_MOVAPS,
 };
 
@@ -553,6 +554,24 @@ static void tacc_target_asm_emit_movaps(struct tacc_asm_statement *stmt,
     }
 }
 
+static void tacc_target_asm_emit_setcc(struct tacc_asm_statement *stmt,
+                                       struct tacc_asm_state *state) {
+    uint32_t cc;
+    struct tacc_asm_statement *to_op;
+
+    cc = tacc_asm_stmt_get_i32(stmt, 1);
+    to_op = tacc_asm_stmt_get_sub(stmt, 2);
+
+    if (tacc_asm_stmt_is_reg(to_op)) {
+        tacc_target_asm_emit_rr(
+            0, tacc_asm_stmt_get_reg(to_op), 0x0F90 | cc, 0, state);
+    } else if (tacc_asm_stmt_is_sib(to_op)) {
+        tacc_target_asm_emit_sib_r(to_op, 0, 0x0F90 | cc, 0, state);
+    } else {
+        tacc_assert(ASSERT_ICE, 0, "I don't know this kind of modrm");
+    }
+}
+
 static void tacc_target_asm_emit_imm_r_sib(struct tacc_asm_statement *stmt,
                                            struct tacc_asm_state *state,
                                            uint8_t op,
@@ -750,6 +769,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_asm_out8(state, 0x0F);
         tacc_asm_out8(state, 0x80 | (tacc_asm_stmt_get_i32(stmt, 1) & 0xFF));
         tacc_target_asm_emit_pcrel32(state, tacc_asm_stmt_get_symbol(stmt, 2));
+        break;
+    case INSTR_SET_CC:
+        tacc_target_asm_emit_setcc(stmt, state);
         break;
     case INSTR_JUMP:
         tacc_asm_out8(state, 0xE9);
@@ -1232,6 +1254,9 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, "callq", "call", "%d * %?", INSTR_CALL_INDIRECT, "@sib");
     tacc_target_asm_form_2(
         matcher, "callq", "call", "%d * %?", INSTR_CALL_INDIRECT, "@reg64");
+
+    tacc_asm_form(matcher, "setne", "%d %d %?", INSTR_SET_CC, 5, "@reg8");
+    tacc_asm_form(matcher, "setne", "%d %d %?", INSTR_SET_CC, 5, "@sib");
 
     tacc_asm_form(matcher, "je", "%d %d %E", INSTR_JUMP_CC, 4);
     tacc_asm_form(matcher, "jmp", "%d %E", INSTR_JUMP);
