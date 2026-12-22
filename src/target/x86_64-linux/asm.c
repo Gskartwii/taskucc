@@ -1728,6 +1728,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "setg", "%d %d %?", INSTR_SET_CC, 15, "@reg8");
     tacc_asm_form(matcher, "setg", "%d %d %?", INSTR_SET_CC, 15, "@sib");
 
+    tacc_asm_form(matcher, "jae", "%d %d %E", INSTR_JUMP_CC, 3);
     tacc_asm_form(matcher, "je", "%d %d %E", INSTR_JUMP_CC, 4);
     tacc_asm_form(matcher, "jz", "%d %d %E", INSTR_JUMP_CC, 4);
     tacc_asm_form(matcher, "jne", "%d %d %E", INSTR_JUMP_CC, 5);
