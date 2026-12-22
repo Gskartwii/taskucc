@@ -82,6 +82,8 @@ enum tacc_target_asm_stmt {
     INSTR_MUL_AX,
     INSTR_IMUL_AX,
     INSTR_IMUL_REG2,
+    INSTR_IDIV,
+    INSTR_DIV,
     INSTR_MOV_IMM,
     INSTR_ADD_IMM,
     INSTR_SUB_IMM,
@@ -941,6 +943,14 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_emit_modrm_rm(
             0xF6 | op_mask, 4, tacc_asm_stmt_get_sub(stmt, 1), rex_init, state);
         break;
+    case INSTR_IDIV:
+        tacc_target_asm_emit_modrm_rm(
+            0xF6 | op_mask, 7, tacc_asm_stmt_get_sub(stmt, 1), rex_init, state);
+        break;
+    case INSTR_DIV:
+        tacc_target_asm_emit_modrm_rm(
+            0xF6 | op_mask, 6, tacc_asm_stmt_get_sub(stmt, 1), rex_init, state);
+        break;
     case INSTR_IMUL_REG2:
         tacc_target_asm_emit_modrm_rm(
             0x0FAF,
@@ -1677,6 +1687,14 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, INSTR_IMUL_AX, ASM_WIDTH_BWLQ, GEN_BWLQS("imul"));
     tacc_target_asm_form_bwlq_sib(
         matcher, INSTR_IMUL_AX, ASM_WIDTH_BWLQ, GEN_BWLQS("imul"));
+    tacc_target_asm_form_bwlq_r(
+        matcher, INSTR_DIV, ASM_WIDTH_BWLQ, GEN_BWLQS("div"));
+    tacc_target_asm_form_bwlq_sib(
+        matcher, INSTR_DIV, ASM_WIDTH_BWLQ, GEN_BWLQS("div"));
+    tacc_target_asm_form_bwlq_r(
+        matcher, INSTR_IDIV, ASM_WIDTH_BWLQ, GEN_BWLQS("idiv"));
+    tacc_target_asm_form_bwlq_sib(
+        matcher, INSTR_IDIV, ASM_WIDTH_BWLQ, GEN_BWLQS("idiv"));
     tacc_target_asm_form_bwlq_rr(
         matcher, INSTR_IMUL_REG2, ASM_WIDTH_WLQ, GEN_BWLQS("imul"));
     tacc_target_asm_form_bwlq_sib_r(
