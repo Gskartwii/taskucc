@@ -447,6 +447,23 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
         tacc_asm_symbol_free(expr);
         return;
     }
+    if (!strcmp(".zero", tacc_dynstring_as_str(key))) {
+        expr = tacc_asm_match_expr(iter, state);
+        tacc_assert(
+            ASSERT_DIAG, expr->name == NULL, ".zero needs an absolute count");
+        tacc_assert(
+            ASSERT_DIAG, expr->offset->high == 0, ".zero count too large");
+        tacc_assert(ASSERT_DIAG,
+                    expr->offset->low < 0x10000,
+                    ".zero alignment too large");
+        target =
+            tacc_buf_len(state->current_section->content) + expr->offset->low;
+        while (tacc_buf_len(state->current_section->content) < target) {
+            tacc_asm_out8(state, 0);
+        }
+        tacc_asm_symbol_free(expr);
+        return;
+    }
 
     tacc_assert(
         ASSERT_TODO, 0, "asm directive: %s", tacc_dynstring_as_str(key));
