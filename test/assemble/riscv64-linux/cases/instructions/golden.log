@@ -107,6 +107,7 @@ Disassembly of section .text:
 	00038467          	jalr	s0,t2
 	00838467          	jalr	s0,8(t2)
 	00703433          	snez	s0,t2
-	00740063          	beq	s0,t2,<x+0x1c>
-			R_RISCV_BRANCH	x
+	00741463          	bne	s0,t2,<x+0x24>
+	0000006f          	j	<x+0x20>
+			R_RISCV_JAL	x
 	00008067          	ret
