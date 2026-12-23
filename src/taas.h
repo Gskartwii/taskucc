@@ -20,7 +20,7 @@ enum tacc_asm_match_action_kind {
      */
     ASMACT_EXPR_OPTIONAL,
     /* Produce an immediate value. */
-    ASMACT_PUSH_IMM32,
+    ASMACT_SET_IMM32,
     /* Invoke the matcher for a specific sub-form. */
     ASMACT_SUB_FORM,
     /*
@@ -39,6 +39,9 @@ struct tacc_asm_match_action {
 
     /* If true, the data in extra is owned. If false, it is borrowed. */
     tacc_bool extra_owned;
+
+    const char *field_name;
+
     union {
         /*
          * For ASMACT_STRTOK, the substring to match. For ASMACT_SUB_FORM, the
@@ -100,7 +103,7 @@ struct tacc_asm_candidates {
      * For asm statement forms, the mnemonic to which this these parsing rules
      * apply. For sub-forms, the name of the sub-form, prefixed by '@'.
      */
-    const char *key;
+    struct tacc_string *key;
     /* The different variants of this form, and how to parse them. */
     struct tacc_asm_candidate_list *list;
 };
@@ -149,6 +152,9 @@ struct tacc_asm_symbol {
 
 /* Fragment of a parsed asm statement. */
 struct tacc_asm_statement_part {
+    /* The name within the surrounding form given for this part. */
+    const char *part_name;
+
     /* The kind of fragment. */
     enum tacc_asm_statement_part_kind kind;
 
@@ -164,21 +170,20 @@ struct tacc_asm_statement_part {
     } extra;
 };
 
-DECL_DYNARRAY_OVER(tacc_asm_statement_part_list,
-                   tacc_asm_statement_part_list_entry,
-                   struct tacc_asm_statement_part *,
-                   tacc_asm_statement_part_list_new,
-                   tacc_asm_statement_part_list_init,
-                   tacc_asm_statement_part_list_get,
-                   tacc_asm_statement_part_list_push,
-                   tacc_asm_statement_part_list_pop,
-                   tacc_asm_statement_part_list_len,
-                   tacc_asm_statement_part_list_free)
+DECL_DYNHASH_OVER(tacc_asm_statement_part_map,
+                  tacc_asm_statement_part_map_entry,
+                  struct tacc_asm_statement_part *,
+                  tacc_asm_statement_part_map_new,
+                  tacc_asm_statement_part_map_init,
+                  tacc_asm_statement_part_map_get,
+                  tacc_asm_statement_part_map_insert,
+                  tacc_asm_statement_part_map_fill_count,
+                  tacc_asm_statement_part_map_free)
 
 /* Parsed asm statement. */
 struct tacc_asm_statement {
     /* Fragments relating to this asm statement, as produced by the parser. */
-    struct tacc_asm_statement_part_list *parts;
+    struct tacc_asm_statement_part_map *parts;
 };
 
 /* The state of a numeric label. */
@@ -219,30 +224,22 @@ tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
                               struct tacc_asm_match_action *action,
                               struct tacc_file_iter *iter,
                               struct tacc_asm_state *state);
-/* Get an imm32 value located at the given index within the parsed statement. */
-uint32_t tacc_asm_stmt_get_i32(struct tacc_asm_statement *stmt, size_t index);
-/*
- * Get a parsed sub-form located at the given index within the parsed statement.
- */
+/* Get an imm32 value with the given part name. */
+uint32_t tacc_asm_stmt_get_i32(struct tacc_asm_statement *stmt,
+                               const char *index);
+/* Get a parsed sub-form with the given name.. */
 struct tacc_asm_statement *
-tacc_asm_stmt_get_sub(struct tacc_asm_statement *stmt, size_t index);
-/* Swap two operands of a sub-form in-place. */
-void tacc_asm_stmt_swap_operands(struct tacc_asm_statement *stmt,
-                                 size_t index_1,
-                                 size_t index_2);
+tacc_asm_stmt_get_sub(struct tacc_asm_statement *stmt, const char *index);
 
-/*
- * Get a parsed and evaluated expression located at the given index within the
- * parsed statement.
- */
+/* Get a parsed and evaluated expression with the given name. */
 struct tacc_asm_symbol *
-tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, size_t index);
+tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, const char *index);
 /*
- * If the parsed subform located at the given index originated from an
- * expression, return true.
+ * If the parsed subform with the given name originated from an expression,
+ * return true.
  */
 tacc_bool tacc_asm_stmt_is_symbol(struct tacc_asm_statement *stmt,
-                                  size_t index);
+                                  const char *index);
 
 /* Output a byte into the currently selected output section. */
 void tacc_asm_out8(struct tacc_asm_state *state, uint8_t data);

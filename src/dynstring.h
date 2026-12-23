@@ -28,7 +28,7 @@ void tacc_dynstring_reset(tacc_string_p string);
  * Copy a NULL-terminated string to the end of this string, growing the buffer
  * as needed.
  */
-void tacc_dynstring_concat(tacc_string_p string, char *continuation);
+void tacc_dynstring_concat(tacc_string_p string, const char *continuation);
 /*
  * Write a formatted string to the end of this string, growing the buffer as
  * needed.

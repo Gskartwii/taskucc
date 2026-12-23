@@ -78,7 +78,7 @@ static void tacc_dynstring_ensure_further_cap(tacc_string_p string,
     tacc_dynstring_grow_to(string, required_cap_p2);
 }
 
-void tacc_dynstring_concat(tacc_string_p string, char *continuation) {
+void tacc_dynstring_concat(tacc_string_p string, const char *continuation) {
     char *old_end;
 
     tacc_dynstring_ensure_further_cap(string, strlen(continuation));

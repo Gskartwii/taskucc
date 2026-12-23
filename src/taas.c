@@ -32,7 +32,7 @@ MK_DYNARRAY_OVER(tacc_asm_candidate_list,
                  tacc_asm_candidate_list_free)
 
 MK_DYNHASH_OVER(tacc_asm_candidates_map,
-                key,
+                key->string,
                 tacc_asm_candidates_map_entry,
                 struct tacc_asm_candidates *,
                 tacc_asm_candidates_map_new,
@@ -43,17 +43,17 @@ MK_DYNHASH_OVER(tacc_asm_candidates_map,
                 tacc_asm_candidates_free,
                 tacc_asm_candidates_map_free)
 
-MK_DYNARRAY_OVER(tacc_asm_statement_part_list,
-                 tacc_asm_statement_part_list_entry,
-                 struct tacc_asm_statement_part *,
-                 tacc_asm_statement_part_list_new,
-                 tacc_asm_statement_part_list_init,
-                 tacc_asm_statement_part_list_get,
-                 tacc_asm_statement_part_list_push,
-                 tacc_asm_statement_part_list_pop,
-                 tacc_asm_statement_part_list_len,
-                 tacc_asm_statement_part_free,
-                 tacc_asm_statement_part_list_free)
+MK_DYNHASH_OVER(tacc_asm_statement_part_map,
+                part_name,
+                tacc_asm_statement_part_map_entry,
+                struct tacc_asm_statement_part *,
+                tacc_asm_statement_part_map_new,
+                tacc_asm_statement_part_map_init,
+                tacc_asm_statement_part_map_get,
+                tacc_asm_statement_part_map_insert,
+                tacc_asm_statement_part_map_fill_count,
+                tacc_asm_statement_part_free,
+                tacc_asm_statement_part_map_free)
 
 static struct tacc_asm_symbol *
 tacc_asm_match_expr(struct tacc_file_iter *iter, struct tacc_asm_state *state);
@@ -63,6 +63,7 @@ struct tacc_asm_match_action *tacc_asm_match_action_new(void) {
 
     action = tacc_malloc(sizeof(struct tacc_asm_match_action));
     action->kind = ASMACT_EXPR;
+    action->field_name = NULL;
 
     return action;
 }
@@ -72,6 +73,7 @@ struct tacc_asm_statement_part *tacc_asm_statement_part_new(void) {
 
     part = tacc_malloc(sizeof(struct tacc_asm_statement_part));
     part->kind = ASMPART_IMM32;
+    part->part_name = NULL;
     part->extra.imm32 = 0;
 
     return part;
@@ -81,7 +83,7 @@ struct tacc_asm_statement *tacc_asm_statement_new(void) {
     struct tacc_asm_statement *stmt;
 
     stmt = tacc_malloc(sizeof(struct tacc_asm_statement));
-    stmt->parts = tacc_asm_statement_part_list_new();
+    stmt->parts = tacc_asm_statement_part_map_new(32);
 
     return stmt;
 }
@@ -132,6 +134,9 @@ void tacc_asm_statement_part_free(struct tacc_asm_statement_part *part) {
 }
 
 void tacc_asm_match_action_free(struct tacc_asm_match_action *action) {
+    if (action->field_name != NULL) {
+        tacc_free((char *) (action->field_name));
+    }
     switch (action->kind) {
     case ASMACT_STRTOK:
         if (action->extra_owned) {
@@ -140,7 +145,7 @@ void tacc_asm_match_action_free(struct tacc_asm_match_action *action) {
         break;
     case ASMACT_SUB_FORM:
     case ASMACT_EXPR:
-    case ASMACT_PUSH_IMM32:
+    case ASMACT_SET_IMM32:
     case ASMACT_EXPECT_LINESEP:
         break;
     default:
@@ -161,11 +166,12 @@ void tacc_asm_candidate_free(struct tacc_asm_candidate *candidate) {
 void tacc_asm_candidates_free(struct tacc_asm_candidates *candidates) {
     tacc_asm_candidate_list_free(candidates->list);
     tacc_free(candidates->list);
+    tacc_dynstring_free(candidates->key);
     tacc_free(candidates);
 }
 
 void tacc_asm_statement_free(struct tacc_asm_statement *statement) {
-    tacc_asm_statement_part_list_free(statement->parts);
+    tacc_asm_statement_part_map_free(statement->parts);
     tacc_free(statement->parts);
     tacc_free(statement);
 }
@@ -663,6 +669,7 @@ tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
             if (action->kind == ASMACT_EXPR_OPTIONAL) {
                 part = tacc_asm_statement_part_new();
                 part->kind = ASMPART_SYMBOL;
+                part->part_name = action->field_name;
                 part->extra.symbol =
                     tacc_malloc(sizeof(struct tacc_asm_symbol));
                 part->extra.symbol->name = NULL;
@@ -675,16 +682,19 @@ tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
             }
         }
         part = tacc_asm_statement_part_new();
+        part->part_name = action->field_name;
         part->kind = ASMPART_SYMBOL;
         part->extra.symbol = symbol;
         break;
-    case ASMACT_PUSH_IMM32:
+    case ASMACT_SET_IMM32:
         part = tacc_asm_statement_part_new();
+        part->part_name = action->field_name;
         part->kind = ASMPART_IMM32;
         part->extra.imm32 = action->extra.imm32;
         break;
     case ASMACT_SUB_FORM:
         part = tacc_asm_statement_part_new();
+        part->part_name = action->field_name;
         part->kind = ASMPART_SUB_ELEMENT;
         part->extra.sub_element =
             tacc_asm_match(iter, action->extra.str_tok, state);
@@ -705,7 +715,7 @@ tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
         return tacc_target_asm_part_match(stmt, action, iter, state);
     }
 
-    tacc_asm_statement_part_list_push(stmt->parts, part);
+    tacc_asm_statement_part_map_insert(stmt->parts, part);
     return 1;
 }
 
@@ -839,6 +849,8 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
                 in_str = va_arg(parts, char *);
                 action = tacc_asm_match_action_new();
                 action->kind = ASMACT_SUB_FORM;
+                action->field_name =
+                    tacc_asm_strtok_from_template(template, &i);
                 action->extra.str_tok = in_str;
                 tacc_asm_match_action_list_push(cand->actions, action);
                 continue;
@@ -846,7 +858,9 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
             if (template_ch == 'd') {
                 in_imm32 = (uint32_t) va_arg(parts, int);
                 action = tacc_asm_match_action_new();
-                action->kind = ASMACT_PUSH_IMM32;
+                action->field_name =
+                    tacc_asm_strtok_from_template(template, &i);
+                action->kind = ASMACT_SET_IMM32;
                 action->extra.imm32 = in_imm32;
                 tacc_asm_match_action_list_push(cand->actions, action);
                 continue;
@@ -854,6 +868,8 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
             if (template_ch == 'e') {
                 in_imm32 = (uint32_t) va_arg(parts, int);
                 action = tacc_asm_match_action_new();
+                action->field_name =
+                    tacc_asm_strtok_from_template(template, &i);
                 action->kind = ASMACT_EXPR_OPTIONAL;
                 action->extra.imm32 = in_imm32;
                 tacc_asm_match_action_list_push(cand->actions, action);
@@ -861,6 +877,8 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
             }
             if (template_ch == 'E') {
                 action = tacc_asm_match_action_new();
+                action->field_name =
+                    tacc_asm_strtok_from_template(template, &i);
                 action->kind = ASMACT_EXPR;
                 tacc_asm_match_action_list_push(cand->actions, action);
                 continue;
@@ -901,16 +919,18 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
         candidates = map_entry->content;
     } else {
         candidates = tacc_asm_candidates_new();
-        candidates->key = key;
+        candidates->key = tacc_dynstring_new();
+        tacc_dynstring_concat(candidates->key, key);
         tacc_asm_candidates_map_insert(matcher->matchers, candidates);
     }
     tacc_asm_candidate_list_push(candidates->list, cand);
 }
 
-uint32_t tacc_asm_stmt_get_i32(struct tacc_asm_statement *stmt, size_t index) {
-    struct tacc_asm_statement_part_list_entry *entry;
+uint32_t tacc_asm_stmt_get_i32(struct tacc_asm_statement *stmt,
+                               const char *index) {
+    struct tacc_asm_statement_part_map_entry *entry;
 
-    entry = tacc_asm_statement_part_list_get(stmt->parts, index);
+    entry = tacc_asm_statement_part_map_get(stmt->parts, index);
     tacc_assert(ASSERT_ICE,
                 entry->content->kind == ASMPART_IMM32,
                 "didn't get imm32 at %d",
@@ -920,18 +940,18 @@ uint32_t tacc_asm_stmt_get_i32(struct tacc_asm_statement *stmt, size_t index) {
 }
 
 tacc_bool tacc_asm_stmt_is_symbol(struct tacc_asm_statement *stmt,
-                                  size_t index) {
-    struct tacc_asm_statement_part_list_entry *entry;
+                                  const char *index) {
+    struct tacc_asm_statement_part_map_entry *entry;
 
-    entry = tacc_asm_statement_part_list_get(stmt->parts, index);
+    entry = tacc_asm_statement_part_map_get(stmt->parts, index);
     return entry->content->kind == ASMPART_SYMBOL;
 }
 
 struct tacc_asm_symbol *
-tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, size_t index) {
-    struct tacc_asm_statement_part_list_entry *entry;
+tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, const char *index) {
+    struct tacc_asm_statement_part_map_entry *entry;
 
-    entry = tacc_asm_statement_part_list_get(stmt->parts, index);
+    entry = tacc_asm_statement_part_map_get(stmt->parts, index);
     tacc_assert(ASSERT_ICE,
                 entry->content->kind == ASMPART_SYMBOL,
                 "didn't get symbol at %d",
@@ -941,30 +961,16 @@ tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, size_t index) {
 }
 
 struct tacc_asm_statement *
-tacc_asm_stmt_get_sub(struct tacc_asm_statement *stmt, size_t index) {
-    struct tacc_asm_statement_part_list_entry *entry;
+tacc_asm_stmt_get_sub(struct tacc_asm_statement *stmt, const char *index) {
+    struct tacc_asm_statement_part_map_entry *entry;
 
-    entry = tacc_asm_statement_part_list_get(stmt->parts, index);
+    entry = tacc_asm_statement_part_map_get(stmt->parts, index);
     tacc_assert(ASSERT_ICE,
                 entry->content->kind == ASMPART_SUB_ELEMENT,
                 "didn't get subelement at %d",
                 index);
 
     return entry->content->extra.sub_element;
-}
-
-void tacc_asm_stmt_swap_operands(struct tacc_asm_statement *stmt,
-                                 size_t index_1,
-                                 size_t index_2) {
-    struct tacc_asm_statement_part_list_entry *entry_1;
-    struct tacc_asm_statement_part_list_entry *entry_2;
-    struct tacc_asm_statement_part *part_tmp;
-
-    entry_1 = tacc_asm_statement_part_list_get(stmt->parts, index_1);
-    entry_2 = tacc_asm_statement_part_list_get(stmt->parts, index_2);
-    part_tmp = entry_1->content;
-    entry_1->content = entry_2->content;
-    entry_2->content = part_tmp;
 }
 
 static void tacc_asm_matcher_free(struct tacc_asm_matcher *matcher) {
