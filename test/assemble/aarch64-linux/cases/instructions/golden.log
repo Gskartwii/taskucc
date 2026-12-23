@@ -30,3 +30,18 @@ Disassembly of section .text:
 	b9000be7 	str	w7, [sp, #8]
 	b80007ef 	str	w15, [sp], #0
 	b8000fef 	str	w15, [sp, #0]!
+	d2800000 	mov	x0, #0x0                   	// #0
+	d2800060 	mov	x0, #0x3                   	// #3
+	d2a40000 	mov	x0, #0x20000000            	// #536870912
+	d2b00000 	mov	x0, #0x80000000            	// #2147483648
+	d2afffe0 	mov	x0, #0x7fff0000            	// #2147418112
+	f29fffe0 	movk	x0, #0xffff
+	d2c00100 	mov	x0, #0x800000000           	// #34359738368
+	d2c000e0 	mov	x0, #0x700000000           	// #30064771072
+	f2bfffe0 	movk	x0, #0xffff, lsl #16
+	f29fffe0 	movk	x0, #0xffff
+	d2f00000 	mov	x0, #0x8000000000000000    	// #-9223372036854775808
+	d2efffe0 	mov	x0, #0x7fff000000000000    	// #9223090561878065152
+	f2dfffe0 	movk	x0, #0xffff, lsl #32
+	f2bfffe0 	movk	x0, #0xffff, lsl #16
+	f29fffe0 	movk	x0, #0xffff

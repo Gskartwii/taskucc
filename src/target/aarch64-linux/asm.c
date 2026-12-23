@@ -3,6 +3,7 @@
 #include "taas.h"
 
 enum tacc_target_asm_op {
+    ASMOP_MOVIMM,
     ASMOP_ADDSUBIMM,
     ASMOP_BITWISE_SHREG,
     ASMOP_MEM_PAIR,
@@ -151,6 +152,56 @@ static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
     return 1;
 }
 
+static void tacc_target_asm_movimm(struct tacc_asm_state *state,
+                                   struct tacc_asm_statement *stmt) {
+    uint32_t rd;
+    uint32_t sf;
+    uint32_t movk;
+    uint32_t movz;
+    uint32_t use_mov;
+    struct tacc_asm_symbol *imm;
+
+    rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
+    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+    sf = tacc_asm_stmt_get_i32(stmt, "sf") << 31;
+    tacc_assert(
+        ASSERT_DIAG, imm->name == NULL, "cannot use symbol with mov rd, #imm");
+
+    movz = sf | (2 << 29) | (0x25 << 23) | rd;
+    movk = movz | (3 << 29);
+    use_mov = movz;
+
+    if (sf == 0) {
+        tacc_assert(ASSERT_DIAG,
+                    tacc_u64_is_sexted_32(imm->offset),
+                    "immediate out of range");
+    } else if (imm->offset->high != 0) {
+        if ((imm->offset->high >> 16) != 0) {
+            tacc_target_asm_out32_le(
+                state,
+                use_mov | (((imm->offset->high >> 16) & 0xFFFF) << 5) |
+                    (3 << 21));
+            use_mov = movk;
+        }
+        if ((imm->offset->high & 0xFFFF) != 0) {
+            tacc_target_asm_out32_le(
+                state,
+                use_mov | ((imm->offset->high & 0xFFFF) << 5) | (2 << 21));
+            use_mov = movk;
+        }
+    }
+    if ((imm->offset->low >> 16) != 0) {
+        tacc_target_asm_out32_le(
+            state,
+            use_mov | (((imm->offset->low >> 16) & 0xFFFF) << 5) | (1 << 21));
+        use_mov = movk;
+    }
+    if (((imm->offset->low & 0xFFFF) != 0) || use_mov == movz) {
+        tacc_target_asm_out32_le(
+            state, use_mov | ((imm->offset->low & 0xFFFF) << 5) | (0 << 21));
+    }
+}
+
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
     uint32_t kind;
@@ -228,6 +279,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (tacc_asm_stmt_get_i32(stmt, "opc") << 22) |
                 (tacc_asm_stmt_get_i32(stmt, "VR") << 26) |
                 (tacc_asm_stmt_get_i32(stmt, "size") << 30));
+        break;
+    case ASMOP_MOVIMM:
+        tacc_target_asm_movimm(state, stmt);
         break;
     }
 }
@@ -427,6 +481,18 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32",
                   "@memrefi");
 
+    tacc_asm_form(matcher,
+                  "mov",
+                  "%dkind %dsf %?rd, #%Eimm",
+                  ASMOP_MOVIMM,
+                  1,
+                  "@gpr" /* rd */);
+    tacc_asm_form(matcher,
+                  "mov",
+                  "%dkind %dsf %?rd, #%Eimm",
+                  ASMOP_MOVIMM,
+                  0,
+                  "@gpr32" /* rd */);
     tacc_asm_form(matcher,
                   "mov",
                   "%dkind %dsf %dopc %?shift %dN %?rd, %drn %?rm",

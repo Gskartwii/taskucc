@@ -29,3 +29,13 @@ str x7, [sp, #8]!
 str w7, [sp, #8]
 str w7, [sp], #8
 str w7, [sp, #8]!
+
+mov x0, #0
+mov x0, #3
+mov x0, #0x20000000
+mov x0, #0x80000000
+mov x0, #0x7FFFFFFF
+mov x0, #0x800000000
+mov x0, #0x7FFFFFFFF
+mov x0, #0x8000000000000000
+mov x0, #0x7FFFFFFFFFFFFFFF
