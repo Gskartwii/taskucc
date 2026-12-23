@@ -17,6 +17,7 @@ Disassembly of section .text:
 	29010be1 	stp	w1, w2, [sp, #8]
 	28810be1 	stp	w1, w2, [sp], #8
 	29810be1 	stp	w1, w2, [sp, #8]!
+	ad808be1 	stp	q1, q2, [sp, #16]!
 	aa0803e7 	mov	x7, x8
 	2a0803e7 	mov	w7, w8
 	910003e7 	mov	x7, sp

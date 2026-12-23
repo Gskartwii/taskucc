@@ -201,12 +201,10 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (tacc_target_asm_stmt_get_reg(memref, "rn") << 5) |
                 (tacc_target_asm_stmt_get_reg(stmt, "rt2") << 10) |
                 (tacc_target_asm_stmt_get_imm(
-                     memref,
-                     7,
-                     2 + (tacc_asm_stmt_get_i32(stmt, "opc") >> 1),
-                     1)
+                     memref, 7, tacc_asm_stmt_get_i32(stmt, "immshift"), 1)
                  << 15) |
                 (tacc_asm_stmt_get_i32(stmt, "L") << 22) | (op << 23) |
+                (tacc_asm_stmt_get_i32(stmt, "VR") << 26) |
                 (tacc_asm_stmt_get_i32(stmt, "opc") << 30));
         break;
     }
@@ -230,7 +228,8 @@ void tacc_target_asm_match_action_free(
     tacc_asm_form(matcher, "@gpr", "x" str " %dreg", n);     \
     tacc_asm_form(matcher, "@gprsp", "x" str " %dreg", n);   \
     tacc_asm_form(matcher, "@gpr32", "w" str " %dreg", n);   \
-    tacc_asm_form(matcher, "@gpr32sp", "w" str " %dreg", n);
+    tacc_asm_form(matcher, "@gpr32sp", "w" str " %dreg", n); \
+    tacc_asm_form(matcher, "@qreg", "q" str " %dreg", n);
 
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     MK_SP_REGS(0, "0");
@@ -317,21 +316,36 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@lsl12");
     tacc_asm_form(matcher,
                   "stp",
-                  "%dkind %dopc %dL %?rt, %?rt2, %?mem",
+                  "%dkind %dopc %dL %dVR %dimmshift %?rt, %?rt2, %?mem",
                   ASMOP_MEM_PAIR,
                   2,
                   0,
+                  0,
+                  3,
                   "@gpr",
                   "@gpr",
                   "@memrefi");
     tacc_asm_form(matcher,
                   "stp",
-                  "%dkind %dopc %dL %?rt, %?rt2, %?mem",
+                  "%dkind %dopc %dL %dVR %dimmshift %?rt, %?rt2, %?mem",
                   ASMOP_MEM_PAIR,
                   0,
                   0,
+                  0,
+                  2,
                   "@gpr32",
                   "@gpr32",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "stp",
+                  "%dkind %dopc %dL %dVR %dimmshift %?rt, %?rt2, %?mem",
+                  ASMOP_MEM_PAIR,
+                  2,
+                  0,
+                  1,
+                  4,
+                  "@qreg",
+                  "@qreg",
                   "@memrefi");
 
     tacc_asm_form(matcher,
