@@ -146,6 +146,9 @@ struct tacc_asm_symbol {
      * symbol. Otherwise, NULL.
      */
     struct tacc_string *name;
+
+    uint32_t relocation_spec;
+
     /* The value of the expression, or the offset from the symbol in bytes. */
     struct tacc_u64 *offset;
 };

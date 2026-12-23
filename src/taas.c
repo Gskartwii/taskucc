@@ -554,6 +554,7 @@ tacc_asm_parse_number(struct tacc_file_iter *iter) {
     symbol = tacc_malloc(sizeof(struct tacc_asm_symbol));
     symbol->name = NULL;
     symbol->offset = num;
+    symbol->relocation_spec = 0;
 
     return symbol;
 }
@@ -674,6 +675,7 @@ tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
                 part->extra.symbol =
                     tacc_malloc(sizeof(struct tacc_asm_symbol));
                 part->extra.symbol->name = NULL;
+                part->extra.symbol->relocation_spec = 0;
                 part->extra.symbol->offset = tacc_u64_new();
                 tacc_u64_from_u32(part->extra.symbol->offset,
                                   action->extra.imm32);

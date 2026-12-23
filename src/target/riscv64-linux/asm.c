@@ -1,4 +1,5 @@
 #include "target/asm.h"
+#include "file_iter.h"
 #include "soft_u64.h"
 #include "taas.h"
 
@@ -11,6 +12,50 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
     target->hash_comments_bol = 1;
 
     return target;
+}
+
+enum tacc_target_asm_reloc_spec {
+    RELOCSPEC_LO = 1,
+    RELOCSPEC_HI = 2,
+};
+
+struct tacc_asm_symbol *
+tacc_target_asm_parse_expr(struct tacc_file_iter *iter) {
+    char *saved_src;
+    enum tacc_target_asm_reloc_spec reloc;
+    struct tacc_asm_symbol *sym;
+
+    saved_src = iter->src;
+    if (!tacc_file_iter_accept_ch(iter, '%')) {
+        return NULL;
+    }
+    tacc_file_iter_eat_ws_no_newlines(iter);
+    if (tacc_file_iter_accept_tok(iter, "lo")) {
+        reloc = RELOCSPEC_LO;
+    } else if (tacc_file_iter_accept_tok(iter, "hi")) {
+        reloc = RELOCSPEC_HI;
+    } else {
+        iter->src = saved_src;
+        return NULL;
+    }
+    tacc_file_iter_eat_ws_no_newlines(iter);
+    if (!tacc_file_iter_accept_ch(iter, '(')) {
+        iter->src = saved_src;
+        return NULL;
+    }
+    sym = tacc_asm_match_expr(iter);
+    if (sym == NULL) {
+        iter->src = saved_src;
+        return NULL;
+    }
+    tacc_file_iter_eat_ws_no_newlines(iter);
+    if (!tacc_file_iter_accept_ch(iter, ')')) {
+        iter->src = saved_src;
+        return NULL;
+    }
+    sym->relocation_spec = reloc;
+
+    return sym;
 }
 
 #define RISCV_OPI(opcode, funct3) ((opcode) | ((funct3) << 12))
@@ -153,6 +198,37 @@ static void tacc_target_asm_encode_i(struct tacc_asm_statement *stmt,
     tacc_target_asm_out32_le(state, encoded);
 }
 
+static void tacc_target_asm_encode_u(struct tacc_asm_statement *stmt,
+                                     struct tacc_asm_state *state) {
+    uint32_t opcode;
+    uint32_t rd;
+    uint32_t encoded;
+    struct tacc_asm_symbol *imm;
+
+    opcode = tacc_asm_stmt_get_i32(stmt, "op");
+    rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
+    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+
+    encoded = opcode;
+    encoded = encoded | (rd << 7);
+    encoded = encoded | (imm->offset->high << 20);
+
+    if (imm->relocation_spec != 0) {
+        tacc_assert(
+            ASSERT_DIAG,
+            imm->relocation_spec == RELOCSPEC_HI,
+            "bad relocation specifier on U-mode instruction (perhaps TODO?)");
+        tacc_asm_emit_reloc_a(state, imm, 0, 26 /* R_RISCV_HI20 */);
+    } else {
+        tacc_assert(
+            ASSERT_DIAG,
+            imm->name == NULL,
+            "cannot use symbol on U-mode instruction without relocatino specifier");
+    }
+
+    tacc_target_asm_out32_le(state, encoded);
+}
+
 static void tacc_target_asm_encode_r(struct tacc_asm_statement *stmt,
                                      struct tacc_asm_state *state) {
     uint32_t opcode;
@@ -234,6 +310,8 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_encode_r(stmt, state);
         break;
     case RISCVENC_U:
+        tacc_target_asm_encode_u(stmt, state);
+        break;
     case RISCVENC_J:
     case RISCVENC_B:
         tacc_assert(ASSERT_TODO, 0, "encoding");
@@ -386,6 +464,12 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   RISCV_OPI(0x33, 0),
                   "@reg",
                   "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "lui",
+                  "%dkind %dop %?rd, %Eimm",
+                  RISCVENC_U,
+                  RISCV_OPI(0x37, 0),
                   "@reg");
 
     tacc_asm_form(

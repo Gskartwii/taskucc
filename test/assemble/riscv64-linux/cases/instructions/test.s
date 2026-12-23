@@ -16,3 +16,7 @@ li s0, -0x80000000
 li s0, 0x800000000000
 li s0, 0x7fffffffffffffff
 li s0, 0x8000000000000000
+
+x:
+
+lui s0, %hi(x)

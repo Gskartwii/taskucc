@@ -2,7 +2,7 @@
 
 Disassembly of section .text:
 
-<.text>:
+<x-0x160>:
 	0083b423          	sd	s0,8(t2)
 	0083b023          	sd	s0,0(t2)
 	0083a423          	sw	s0,8(t2)
@@ -14,9 +14,9 @@ Disassembly of section .text:
 	fffff437          	lui	s0,0xfffff
 	00040413          	mv	s0,s0
 	fffff437          	lui	s0,0xfffff
-	00140413          	addi	s0,s0,1 # 
+	00140413          	addi	s0,s0,1 # <x+0xffffffffffffeea1>
 	00001437          	lui	s0,0x1
-	fff40413          	addi	s0,s0,-1 # 
+	fff40413          	addi	s0,s0,-1 # <x+0xe9f>
 	00001437          	lui	s0,0x1
 	00040413          	mv	s0,s0
 	00000413          	li	s0,0
@@ -29,7 +29,7 @@ Disassembly of section .text:
 	00841413          	slli	s0,s0,0x8
 	00040413          	mv	s0,s0
 	00841413          	slli	s0,s0,0x8
-	08040413          	addi	s0,s0,128 # 
+	08040413          	addi	s0,s0,128 # <x+0xf20>
 	00841413          	slli	s0,s0,0x8
 	00040413          	mv	s0,s0
 	00841413          	slli	s0,s0,0x8
@@ -37,7 +37,7 @@ Disassembly of section .text:
 	00841413          	slli	s0,s0,0x8
 	00040413          	mv	s0,s0
 	80000437          	lui	s0,0x80000
-	fff40413          	addi	s0,s0,-1 # 
+	fff40413          	addi	s0,s0,-1 # <x+0xffffffff7ffffe9f>
 	80000437          	lui	s0,0x80000
 	00040413          	mv	s0,s0
 	00000413          	li	s0,0
@@ -46,7 +46,7 @@ Disassembly of section .text:
 	00841413          	slli	s0,s0,0x8
 	00040413          	mv	s0,s0
 	00841413          	slli	s0,s0,0x8
-	08040413          	addi	s0,s0,128 # 
+	08040413          	addi	s0,s0,128 # <x+0xffffffff7fffff20>
 	00841413          	slli	s0,s0,0x8
 	00040413          	mv	s0,s0
 	00841413          	slli	s0,s0,0x8
@@ -91,3 +91,7 @@ Disassembly of section .text:
 	00040413          	mv	s0,s0
 	00841413          	slli	s0,s0,0x8
 	00040413          	mv	s0,s0
+
+<x>:
+	00000437          	lui	s0,0x0
+			R_RISCV_HI20	x
