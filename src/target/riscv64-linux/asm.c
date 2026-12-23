@@ -70,6 +70,7 @@ enum tacc_target_asm_encoding {
     RISCVENC_B,
 
     RISCVENC_PSEUDO_LI,
+    RISCVENC_PSEUDO_LA,
 };
 
 static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
@@ -265,6 +266,30 @@ static void tacc_target_asm_encode_r(struct tacc_asm_statement *stmt,
     tacc_target_asm_out32_le(state, encoded);
 }
 
+static void tacc_target_asm_encode_pseudo_la(struct tacc_asm_statement *stmt,
+                                             struct tacc_asm_state *state) {
+    struct tacc_asm_symbol *imm;
+    uint32_t rd;
+
+    rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
+    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+
+    tacc_assert(
+        ASSERT_DIAG, imm->name != NULL, "la cannot take non-address operand");
+    tacc_assert(ASSERT_DIAG,
+                imm->relocation_spec == 0,
+                "la cannot take non-address operand");
+
+    /* lui rd, %hi(sym) */
+    tacc_asm_emit_reloc_a(state, imm, 0, 26 /* R_RISCV_HI20 */);
+    tacc_target_asm_out32_le(state, 0x37 | (rd << 7));
+
+    /* addi rd, rd, %lo(sym) */
+    tacc_asm_emit_reloc_a(state, imm, 0, 27 /* R_RISCV_LO12_I */);
+    tacc_target_asm_out32_le(state,
+                             RISCV_OPI(0x13, 0) | (rd << 7) | (rd << 15));
+}
+
 static void tacc_target_asm_encode_pseudo_li(struct tacc_asm_statement *stmt,
                                              struct tacc_asm_state *state) {
     uint32_t low;
@@ -333,6 +358,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         break;
     case RISCVENC_PSEUDO_LI:
         tacc_target_asm_encode_pseudo_li(stmt, state);
+        break;
+    case RISCVENC_PSEUDO_LA:
+        tacc_target_asm_encode_pseudo_la(stmt, state);
         break;
     }
 }
@@ -489,6 +517,8 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
 
     tacc_asm_form(
         matcher, "li", "%dkind %?rd, %Eimm", RISCVENC_PSEUDO_LI, "@reg");
+    tacc_asm_form(
+        matcher, "la", "%dkind %?rd, %Eimm", RISCVENC_PSEUDO_LA, "@reg");
     tacc_asm_form(matcher,
                   "mv",
                   "%dkind %dop %?rd, %?rs1 %dimm",
