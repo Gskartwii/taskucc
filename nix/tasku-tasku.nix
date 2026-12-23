@@ -12,9 +12,9 @@
       src = ../src;
       buildPhase = ''
         ${lib.strings.concatMapStringsSep "\n" (file: ''
-            $TASKU -c -S ${file} -I${../tasku-libc/include} -o ${toXFile ".s" file} \
+            echo "CC ${file}"; $TASKU -c -S ${file} -I${../tasku-libc/include} -o ${toXFile ".s" file} \
               || (echo failed to produce: ${file}; exit 1)
-            $STAGE_AS -o ${toXFile ".o" file} -c ${toXFile ".s" file} \
+            echo "AS ${file}"; $STAGE_AS -o ${toXFile ".o" file} -c ${toXFile ".s" file} \
                || (echo failed to produce .o: ${file}; exit 1)
           '')
           srcFiles}
