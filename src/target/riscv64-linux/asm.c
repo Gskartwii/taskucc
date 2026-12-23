@@ -58,8 +58,7 @@ tacc_target_asm_parse_expr(struct tacc_file_iter *iter) {
     return sym;
 }
 
-#define RISCV_OPI(opcode, funct3) ((opcode) | ((funct3) << 12))
-#define RISCV_OPS(opcode, funct3) ((opcode) | ((funct3) << 12))
+#define RISCV_OP(opcode, funct3) ((opcode) | ((funct3) << 12))
 #define RISCV_FUNCT7(funct7) ((funct7) << 25)
 
 enum tacc_target_asm_encoding {
@@ -262,13 +261,37 @@ static void tacc_target_asm_encode_j(struct tacc_asm_statement *stmt,
 
     encoded = opcode;
     encoded = encoded | (rd << 7);
-    encoded = encoded | (imm->offset->high << 20);
 
     tacc_assert(ASSERT_DIAG,
                 imm->relocation_spec == 0 && imm->name != NULL,
                 "need symbol expression for J encoding");
 
     tacc_asm_emit_reloc_a(state, imm, 0, 17 /* R_RISCV_JAL */);
+    tacc_target_asm_out32_le(state, encoded);
+}
+
+static void tacc_target_asm_encode_b(struct tacc_asm_statement *stmt,
+                                     struct tacc_asm_state *state) {
+    uint32_t opcode;
+    uint32_t rs1;
+    uint32_t rs2;
+    uint32_t encoded;
+    struct tacc_asm_symbol *imm;
+
+    opcode = tacc_asm_stmt_get_i32(stmt, "op");
+    rs1 = tacc_target_asm_stmt_get_reg(stmt, "rs1");
+    rs2 = tacc_target_asm_stmt_get_reg(stmt, "rs2");
+    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+
+    encoded = opcode;
+    encoded = encoded | (rs1 << 15);
+    encoded = encoded | (rs2 << 20);
+
+    tacc_assert(ASSERT_DIAG,
+                imm->relocation_spec == 0 && imm->name != NULL,
+                "need symbol expression for B encoding");
+
+    tacc_asm_emit_reloc_a(state, imm, 0, 16 /* R_RISCV_BRANCH */);
     tacc_target_asm_out32_le(state, encoded);
 }
 
@@ -313,8 +336,7 @@ static void tacc_target_asm_encode_pseudo_la(struct tacc_asm_statement *stmt,
 
     /* addi rd, rd, %lo(sym) */
     tacc_asm_emit_reloc_a(state, imm, 0, 27 /* R_RISCV_LO12_I */);
-    tacc_target_asm_out32_le(state,
-                             RISCV_OPI(0x13, 0) | (rd << 7) | (rd << 15));
+    tacc_target_asm_out32_le(state, RISCV_OP(0x13, 0) | (rd << 7) | (rd << 15));
 }
 
 static void tacc_target_asm_encode_pseudo_li(struct tacc_asm_statement *stmt,
@@ -335,7 +357,7 @@ static void tacc_target_asm_encode_pseudo_li(struct tacc_asm_statement *stmt,
         if (low <= 2047 || ((low + 2048) <= 2047)) {
             /* addi rd, zero, low */
             tacc_target_asm_out32_le(
-                state, RISCV_OPI(0x13, 0) | (rd << 7) | (low << 20));
+                state, RISCV_OP(0x13, 0) | (rd << 7) | (low << 20));
             return;
         }
         /* lui rd, %hi(low) */
@@ -343,20 +365,20 @@ static void tacc_target_asm_encode_pseudo_li(struct tacc_asm_statement *stmt,
             state, 0x37 | (rd << 7) | (((low + 0x800) >> 12) << 12));
         /* addi rd, rd, %lo(low) */
         tacc_target_asm_out32_le(
-            state, RISCV_OPI(0x13, 0) | (rd << 7) | (rd << 15) | (low << 20));
+            state, RISCV_OP(0x13, 0) | (rd << 7) | (rd << 15) | (low << 20));
         return;
     }
 
     /* li rd, 0 */
-    tacc_target_asm_out32_le(state, RISCV_OPI(0x13, 0) | (rd << 7));
+    tacc_target_asm_out32_le(state, RISCV_OP(0x13, 0) | (rd << 7));
     for (i = 0; i < 8; i = i + 1) {
         tacc_u64_rsh_n(&imm_frag, imm->offset, (56 - i * 8));
         /* slli rd, rd, 8 */
         tacc_target_asm_out32_le(
-            state, RISCV_OPI(0x13, 1) | (rd << 7) | (rd << 15) | (8 << 20));
+            state, RISCV_OP(0x13, 1) | (rd << 7) | (rd << 15) | (8 << 20));
         /* addi rd, rd, low & 0xFF */
         tacc_target_asm_out32_le(state,
-                                 RISCV_OPI(0x13, 0) | (rd << 7) | (rd << 15) |
+                                 RISCV_OP(0x13, 0) | (rd << 7) | (rd << 15) |
                                      ((imm_frag.low & 0xFF) << 20));
     }
 }
@@ -383,7 +405,7 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_encode_j(stmt, state);
         break;
     case RISCVENC_B:
-        tacc_assert(ASSERT_TODO, 0, "encoding");
+        tacc_target_asm_encode_b(stmt, state);
         break;
     case RISCVENC_PSEUDO_LI:
         tacc_target_asm_encode_pseudo_li(stmt, state);
@@ -496,7 +518,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "sd",
                   "%dkind %dop %?rs2, %dimm(%?rs1)",
                   RISCVENC_S,
-                  RISCV_OPS(0x23, 3),
+                  RISCV_OP(0x23, 3),
                   "@reg",
                   0,
                   "@reg");
@@ -504,14 +526,14 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "sd",
                   "%dkind %dop %?rs2, %Eimm(%?rs1)",
                   RISCVENC_S,
-                  RISCV_OPS(0x23, 3),
+                  RISCV_OP(0x23, 3),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
                   "ld",
                   "%dkind %dop %?rd, %dimm(%?rs1)",
                   RISCVENC_I,
-                  RISCV_OPS(0x3, 3),
+                  RISCV_OP(0x3, 3),
                   "@reg",
                   0,
                   "@reg");
@@ -519,14 +541,14 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "ld",
                   "%dkind %dop %?rd, %Eimm(%?rs1)",
                   RISCVENC_I,
-                  RISCV_OPS(0x3, 3),
+                  RISCV_OP(0x3, 3),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
                   "sw",
                   "%dkind %dop %?rs2, %dimm(%?rs1)",
                   RISCVENC_S,
-                  RISCV_OPS(0x23, 2),
+                  RISCV_OP(0x23, 2),
                   "@reg",
                   0,
                   "@reg");
@@ -534,14 +556,14 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "sw",
                   "%dkind %dop %?rs2, %Eimm(%?rs1)",
                   RISCVENC_S,
-                  RISCV_OPS(0x23, 2),
+                  RISCV_OP(0x23, 2),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
                   "lw",
                   "%dkind %dop %?rd, %dimm(%?rs1)",
                   RISCVENC_I,
-                  RISCV_OPS(0x3, 2),
+                  RISCV_OP(0x3, 2),
                   "@reg",
                   0,
                   "@reg");
@@ -549,42 +571,42 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "lw",
                   "%dkind %dop %?rd, %Eimm(%?rs1)",
                   RISCVENC_I,
-                  RISCV_OPS(0x3, 2),
+                  RISCV_OP(0x3, 2),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
                   "addi",
                   "%dkind %dop %?rd, %?rs1, %Eimm",
                   RISCVENC_I,
-                  RISCV_OPI(0x13, 0),
+                  RISCV_OP(0x13, 0),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
                   "slli",
                   "%dkind %dop %?rd, %?rs1, %Eimm",
                   RISCVENC_I,
-                  RISCV_OPI(0x13, 1) | RISCV_FUNCT7(0),
+                  RISCV_OP(0x13, 1) | RISCV_FUNCT7(0),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
                   "srai",
                   "%dkind %dop %?rd, %?rs1, %Eimm",
                   RISCVENC_I,
-                  RISCV_OPI(0x13, 1) | RISCV_FUNCT7(0x20),
+                  RISCV_OP(0x13, 1) | RISCV_FUNCT7(0x20),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
                   "jalr",
                   "%dkind %dop %?rd, %Eimm(%?rs1)",
                   RISCVENC_I,
-                  RISCV_OPI(0x67, 0),
+                  RISCV_OP(0x67, 0),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
                   "jalr",
                   "%dkind %dop %?rd, %dimm(%?rs1)",
                   RISCVENC_I,
-                  RISCV_OPI(0x67, 0),
+                  RISCV_OP(0x67, 0),
                   "@reg",
                   0,
                   "@reg");
@@ -592,7 +614,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "jalr",
                   "%dkind %dop %?rd, %dimm %?rs1",
                   RISCVENC_I,
-                  RISCV_OPI(0x67, 0),
+                  RISCV_OP(0x67, 0),
                   "@reg",
                   0,
                   "@reg");
@@ -600,7 +622,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "jalr",
                   "%dkind %dop %?rd %dimm %drs1",
                   RISCVENC_I,
-                  RISCV_OPI(0x67, 0),
+                  RISCV_OP(0x67, 0),
                   "@reg",
                   0,
                   0);
@@ -609,7 +631,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "add",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OPI(0x33, 0),
+                  RISCV_OP(0x33, 0),
                   "@reg",
                   "@reg",
                   "@reg");
@@ -617,7 +639,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "xor",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OPI(0x33, 4),
+                  RISCV_OP(0x33, 4),
                   "@reg",
                   "@reg",
                   "@reg");
@@ -625,16 +647,24 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "lui",
                   "%dkind %dop %?rd, %Eimm",
                   RISCVENC_U,
-                  RISCV_OPI(0x37, 0),
+                  RISCV_OP(0x37, 0),
                   "@reg");
 
     tacc_asm_form(matcher,
                   "snez",
                   "%dkind %dop %?rd, %drs1 %?rs2",
                   RISCVENC_R,
-                  RISCV_OPI(0x33, 3),
+                  RISCV_OP(0x33, 3),
                   "@reg",
                   0,
+                  "@reg");
+
+    tacc_asm_form(matcher,
+                  "beq",
+                  "%dkind %dop %?rs1, %?rs2, %Eimm",
+                  RISCVENC_B,
+                  RISCV_OP(0x63, 0),
+                  "@reg",
                   "@reg");
 
     tacc_asm_form(
@@ -645,7 +675,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "mv",
                   "%dkind %dop %?rd, %?rs1 %dimm",
                   RISCVENC_I,
-                  RISCV_OPI(0x13, 0),
+                  RISCV_OP(0x13, 0),
                   "@reg",
                   "@reg",
                   0);
