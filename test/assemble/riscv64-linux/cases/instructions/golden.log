@@ -103,3 +103,6 @@ Disassembly of section .text:
 			R_RISCV_HI20	x
 	00040413          	mv	s0,s0
 			R_RISCV_LO12_I	x
+	00000467          	jalr	s0,zero # <x-0x170>
+	00038467          	jalr	s0,t2
+	00838467          	jalr	s0,8(t2)

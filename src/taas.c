@@ -950,6 +950,14 @@ tacc_bool tacc_asm_stmt_is_symbol(struct tacc_asm_statement *stmt,
     return entry->content->kind == ASMPART_SYMBOL;
 }
 
+tacc_bool tacc_asm_stmt_is_sub(struct tacc_asm_statement *stmt,
+                               const char *index) {
+    struct tacc_asm_statement_part_map_entry *entry;
+
+    entry = tacc_asm_statement_part_map_get(stmt->parts, index);
+    return entry->content->kind == ASMPART_SUB_ELEMENT;
+}
+
 struct tacc_asm_symbol *
 tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, const char *index) {
     struct tacc_asm_statement_part_map_entry *entry;

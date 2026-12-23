@@ -135,7 +135,10 @@ tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
 
 static uint32_t tacc_target_asm_stmt_get_reg(struct tacc_asm_statement *stmt,
                                              const char *name) {
-    return tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, name), "reg");
+    if (tacc_asm_stmt_is_sub(stmt, name)) {
+        return tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, name), "reg");
+    }
+    return tacc_asm_stmt_get_i32(stmt, name);
 }
 
 static uint32_t
@@ -530,6 +533,37 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   RISCV_OPI(0x13, 0),
                   "@reg",
                   "@reg");
+    tacc_asm_form(matcher,
+                  "jalr",
+                  "%dkind %dop %?rd, %Eimm(%?rs1)",
+                  RISCVENC_I,
+                  RISCV_OPI(0x67, 0),
+                  "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "jalr",
+                  "%dkind %dop %?rd, %dimm(%?rs1)",
+                  RISCVENC_I,
+                  RISCV_OPI(0x67, 0),
+                  "@reg",
+                  0,
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "jalr",
+                  "%dkind %dop %?rd, %dimm %?rs1",
+                  RISCVENC_I,
+                  RISCV_OPI(0x67, 0),
+                  "@reg",
+                  0,
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "jalr",
+                  "%dkind %dop %?rd %dimm %drs1",
+                  RISCVENC_I,
+                  RISCV_OPI(0x67, 0),
+                  "@reg",
+                  0,
+                  0);
     tacc_asm_form(matcher,
                   "add",
                   "%dkind %dop %?rd, %?rs1, %?rs2",

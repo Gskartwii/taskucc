@@ -257,6 +257,12 @@ tacc_asm_stmt_get_symbol(struct tacc_asm_statement *stmt, const char *index);
  */
 tacc_bool tacc_asm_stmt_is_symbol(struct tacc_asm_statement *stmt,
                                   const char *index);
+/*
+ * If the parsed subform with the given name originated from a subform, return
+ * true.
+ */
+tacc_bool tacc_asm_stmt_is_sub(struct tacc_asm_statement *stmt,
+                               const char *index);
 
 /* Output a byte into the currently selected output section. */
 void tacc_asm_out8(struct tacc_asm_state *state, uint8_t data);

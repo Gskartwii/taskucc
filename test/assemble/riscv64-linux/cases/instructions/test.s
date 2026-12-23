@@ -25,3 +25,7 @@ x:
 
 lui s0, %hi(x)
 la s0, x
+
+jalr s0
+jalr s0, (t2)
+jalr s0, 8(t2)
