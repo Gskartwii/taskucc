@@ -744,7 +744,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   RISCV_OP(0x67, 0),
                   "@reg",
                   0,
-                  0);
+                  1 /* ra */);
     tacc_asm_form(matcher, "j", "%dkind %dop %drd %Eimm", RISCVENC_J, 0x6F, 0);
     tacc_asm_form(matcher,
                   "add",
