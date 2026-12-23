@@ -356,4 +356,26 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32", /* rm */
                   31,       /* rn */
                   "@gpr32" /* rd */);
+    tacc_asm_form(matcher,
+                  "mov",
+                  "%dkind %dsf %dS %dop %?rd, %?rn %dimm %?sh",
+                  ASMOP_ADDSUBIMM,
+                  1,
+                  0,
+                  0,
+                  "@gprsp",
+                  "@gprsp",
+                  0,
+                  "@lsl0");
+    tacc_asm_form(matcher,
+                  "mov",
+                  "%dkind %dsf %dS %dop %?rd, %?rn %dimm %?sh",
+                  ASMOP_ADDSUBIMM,
+                  0,
+                  0,
+                  0,
+                  "@gpr32sp",
+                  "@gpr32sp",
+                  0,
+                  "@lsl0");
 }

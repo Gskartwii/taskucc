@@ -16,3 +16,7 @@ stp w1, w2, [sp, #8]!
 
 mov x7, x8
 mov w7, w8
+mov x7, sp
+mov sp, x7
+mov w7, wsp
+mov wsp, w7
