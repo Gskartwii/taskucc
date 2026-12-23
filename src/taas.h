@@ -217,6 +217,20 @@ struct tacc_asm_state {
 };
 
 /*
+ * If the sequence of characters at the iter cursor matches tok, return true and
+ * skip the tokens in the iterator. Otherwise, return false and leave the
+ * iterator intact.
+ */
+tacc_bool tacc_file_iter_accept_tok(struct tacc_file_iter *iter,
+                                    const char *tok);
+
+/*
+ * Attempt to parse an asm expression, returning NULL and leaving iter intact if
+ * no expression can be parsed.
+ */
+struct tacc_asm_symbol *tacc_asm_match_expr(struct tacc_file_iter *iter);
+
+/*
  * Attempt to parse a fragment of an asm statement using a given action. Return
  * true if parsing succeeds, and false if it fails.
  */

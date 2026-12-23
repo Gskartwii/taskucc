@@ -55,9 +55,6 @@ MK_DYNHASH_OVER(tacc_asm_statement_part_map,
                 tacc_asm_statement_part_free,
                 tacc_asm_statement_part_map_free)
 
-static struct tacc_asm_symbol *
-tacc_asm_match_expr(struct tacc_file_iter *iter, struct tacc_asm_state *state);
-
 struct tacc_asm_match_action *tacc_asm_match_action_new(void) {
     struct tacc_asm_match_action *action;
 
@@ -378,7 +375,7 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
     if (!strcmp(".byte", tacc_dynstring_as_str(key))) {
         do {
             tacc_file_iter_eat_ws_no_newlines(iter);
-            expr = tacc_asm_match_expr(iter, state);
+            expr = tacc_asm_match_expr(iter);
             tacc_assert(ASSERT_TODO,
                         expr->name == NULL,
                         "output byte-sized symbol expression");
@@ -432,7 +429,7 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
         return;
     }
     if (!strcmp(".p2align", tacc_dynstring_as_str(key))) {
-        expr = tacc_asm_match_expr(iter, state);
+        expr = tacc_asm_match_expr(iter);
         tacc_assert(ASSERT_DIAG,
                     expr->name == NULL,
                     ".p2align needs absolute alignment");
@@ -454,7 +451,7 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
         return;
     }
     if (!strcmp(".zero", tacc_dynstring_as_str(key))) {
-        expr = tacc_asm_match_expr(iter, state);
+        expr = tacc_asm_match_expr(iter);
         tacc_assert(
             ASSERT_DIAG, expr->name == NULL, ".zero needs an absolute count");
         tacc_assert(
@@ -471,13 +468,13 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
         return;
     }
     if (!strcmp(".8byte", tacc_dynstring_as_str(key))) {
-        expr = tacc_asm_match_expr(iter, state);
+        expr = tacc_asm_match_expr(iter);
         tacc_target_asm_output_8byte(state, expr);
         tacc_asm_symbol_free(expr);
         return;
     }
     if (!strcmp(".4byte", tacc_dynstring_as_str(key))) {
-        expr = tacc_asm_match_expr(iter, state);
+        expr = tacc_asm_match_expr(iter);
         tacc_target_asm_output_4byte(state, expr);
         tacc_asm_symbol_free(expr);
         return;
@@ -487,8 +484,8 @@ static void tacc_asm_match_directive(struct tacc_file_iter *iter,
         ASSERT_TODO, 0, "asm directive: %s", tacc_dynstring_as_str(key));
 }
 
-static tacc_bool tacc_file_iter_accept_tok(struct tacc_file_iter *iter,
-                                           const char *tok) {
+tacc_bool tacc_file_iter_accept_tok(struct tacc_file_iter *iter,
+                                    const char *tok) {
     size_t len;
     char *end;
 
@@ -573,13 +570,14 @@ tacc_asm_parse_label_ref(struct tacc_file_iter *iter) {
     symbol = tacc_malloc(sizeof(struct tacc_asm_symbol));
     symbol->name = name;
     symbol->offset = tacc_u64_new();
+    symbol->relocation_spec = 0;
     tacc_u64_zero(symbol->offset);
 
     return symbol;
 }
 
-static struct tacc_asm_symbol *tacc_asm_match_unary(
-    struct tacc_file_iter *iter, struct tacc_asm_state *state) {
+static struct tacc_asm_symbol *
+tacc_asm_match_unary(struct tacc_file_iter *iter) {
     char *saved_src;
     char next;
     struct tacc_asm_symbol *out_symbol;
@@ -588,7 +586,7 @@ static struct tacc_asm_symbol *tacc_asm_match_unary(
     tacc_file_iter_eat_ws_no_newlines(iter);
     next = tacc_file_iter_peek_ch(iter);
     if (tacc_file_iter_accept_ch(iter, '(')) {
-        out_symbol = tacc_asm_match_expr(iter, state);
+        out_symbol = tacc_asm_match_expr(iter);
         if (out_symbol == NULL) {
             iter->src = saved_src;
             return NULL;
@@ -601,7 +599,7 @@ static struct tacc_asm_symbol *tacc_asm_match_unary(
         return out_symbol;
     }
     if (tacc_file_iter_accept_ch(iter, '-')) {
-        out_symbol = tacc_asm_match_unary(iter, state);
+        out_symbol = tacc_asm_match_unary(iter);
         if (out_symbol == NULL) {
             iter->src = saved_src;
             return NULL;
@@ -612,7 +610,7 @@ static struct tacc_asm_symbol *tacc_asm_match_unary(
         return out_symbol;
     }
     if (tacc_file_iter_accept_ch(iter, '~')) {
-        out_symbol = tacc_asm_match_unary(iter, state);
+        out_symbol = tacc_asm_match_unary(iter);
         if (out_symbol == NULL) {
             iter->src = saved_src;
             return NULL;
@@ -631,15 +629,18 @@ static struct tacc_asm_symbol *tacc_asm_match_unary(
         }
         iter->src = saved_src;
     }
+    out_symbol = tacc_target_asm_parse_expr(iter);
+    if (out_symbol != NULL) {
+        return out_symbol;
+    }
     return tacc_asm_parse_label_ref(iter);
 }
 
-static struct tacc_asm_symbol *
-tacc_asm_match_expr(struct tacc_file_iter *iter, struct tacc_asm_state *state) {
+struct tacc_asm_symbol *tacc_asm_match_expr(struct tacc_file_iter *iter) {
     /* TODO: parse binary expressions */
     struct tacc_asm_symbol *sym;
 
-    sym = tacc_asm_match_unary(iter, state);
+    sym = tacc_asm_match_unary(iter);
     /* TODO XXX HACK */
     tacc_file_iter_accept_tok(iter, "+0");
 
@@ -664,7 +665,7 @@ tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
         return 0;
     case ASMACT_EXPR:
     case ASMACT_EXPR_OPTIONAL:
-        symbol = tacc_asm_match_expr(iter, state);
+        symbol = tacc_asm_match_expr(iter);
         if (symbol == NULL) {
             if (action->kind == ASMACT_EXPR_OPTIONAL) {
                 part = tacc_asm_statement_part_new();

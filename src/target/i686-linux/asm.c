@@ -14,6 +14,13 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
     return target;
 }
 
+struct tacc_asm_symbol *
+tacc_target_asm_parse_expr(struct tacc_file_iter *iter) {
+    TACC_UNUSED(iter);
+    /* TODO: @plt specifiers? */
+    return NULL;
+}
+
 void tacc_target_asm_output_8byte(struct tacc_asm_state *state,
                                   struct tacc_asm_symbol *sym) {
     TACC_UNUSED(state);

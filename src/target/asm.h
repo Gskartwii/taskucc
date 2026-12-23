@@ -30,6 +30,12 @@ tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
                                      struct tacc_asm_match_action *action,
                                      struct tacc_file_iter *iter,
                                      struct tacc_asm_state *state);
+/*
+ * Parse a target-specific asm expression. This could be, for instance, an asm
+ * relocation specifier. If no asm-specific expression is located at the cursor
+ * position of iter, the function returns NULL and iter is left intact.
+ */
+struct tacc_asm_symbol *tacc_target_asm_parse_expr(struct tacc_file_iter *iter);
 /* Process a parsed asm statement. */
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state);
