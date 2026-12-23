@@ -137,22 +137,37 @@ static uint32_t tacc_target_asm_stmt_get_reg(struct tacc_asm_statement *stmt,
     return tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, name), "reg");
 }
 
-static uint32_t tacc_target_asm_stmt_get_smallimm(
-    struct tacc_asm_statement *stmt, const char *name) {
+static uint32_t
+tacc_target_asm_stmt_get_smallimm(struct tacc_asm_state *state,
+                                  struct tacc_asm_statement *stmt,
+                                  const char *name,
+                                  tacc_bool is_s) {
     struct tacc_asm_symbol *sym;
-    if (tacc_asm_stmt_is_symbol(stmt, name)) {
-        sym = tacc_asm_stmt_get_symbol(stmt, name);
-        tacc_assert(ASSERT_DIAG, sym->name == NULL, "symbol not accepted here");
-        tacc_assert(ASSERT_DIAG,
-                    tacc_u64_is_sexted_32(sym->offset),
-                    "immediate out of range");
-        tacc_assert(ASSERT_DIAG,
-                    (sym->offset->low < 4096) ||
-                        ((sym->offset->low + 4096) < 4096),
-                    "immediate out of range");
-        return sym->offset->low;
+    if (!tacc_asm_stmt_is_symbol(stmt, name)) {
+        return tacc_asm_stmt_get_i32(stmt, name);
     }
-    return tacc_asm_stmt_get_i32(stmt, name);
+    sym = tacc_asm_stmt_get_symbol(stmt, name);
+    if (sym->name != NULL) {
+        tacc_assert(ASSERT_DIAG,
+                    sym->relocation_spec != 0,
+                    "12-bit immediate requires relocation specifier");
+        tacc_assert(ASSERT_DIAG,
+                    sym->relocation_spec == RELOCSPEC_LO,
+                    "bad relocation specifier");
+        if (is_s) {
+            tacc_asm_emit_reloc_a(state, sym, 0, 28 /* R_RISCV_LO12_S */);
+        } else {
+            tacc_asm_emit_reloc_a(state, sym, 0, 27 /* R_RISCV_LO12_I */);
+        }
+        return 0;
+    }
+    tacc_assert(ASSERT_DIAG,
+                tacc_u64_is_sexted_32(sym->offset),
+                "immediate out of range");
+    tacc_assert(ASSERT_DIAG,
+                (sym->offset->low < 4096) || ((sym->offset->low + 4096) < 4096),
+                "immediate out of range");
+    return sym->offset->low;
 }
 
 static void tacc_target_asm_encode_s(struct tacc_asm_statement *stmt,
@@ -165,7 +180,7 @@ static void tacc_target_asm_encode_s(struct tacc_asm_statement *stmt,
 
     opcode = tacc_asm_stmt_get_i32(stmt, "op");
     rs2 = tacc_target_asm_stmt_get_reg(stmt, "rs2");
-    imm = tacc_target_asm_stmt_get_smallimm(stmt, "imm");
+    imm = tacc_target_asm_stmt_get_smallimm(state, stmt, "imm", 1);
     rs1 = tacc_target_asm_stmt_get_reg(stmt, "rs1");
 
     encoded = opcode;
@@ -187,7 +202,7 @@ static void tacc_target_asm_encode_i(struct tacc_asm_statement *stmt,
 
     opcode = tacc_asm_stmt_get_i32(stmt, "op");
     rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
-    imm = tacc_target_asm_stmt_get_smallimm(stmt, "imm");
+    imm = tacc_target_asm_stmt_get_smallimm(state, stmt, "imm", 0);
     rs1 = tacc_target_asm_stmt_get_reg(stmt, "rs1");
 
     encoded = opcode;
