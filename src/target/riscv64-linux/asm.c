@@ -147,6 +147,8 @@ tacc_target_asm_stmt_get_smallimm(struct tacc_asm_state *state,
                                   const char *name,
                                   tacc_bool is_s) {
     struct tacc_asm_symbol *sym;
+    uint32_t checked_imm;
+
     if (!tacc_asm_stmt_is_symbol(stmt, name)) {
         return tacc_asm_stmt_get_i32(stmt, name);
     }
@@ -168,9 +170,10 @@ tacc_target_asm_stmt_get_smallimm(struct tacc_asm_state *state,
     tacc_assert(ASSERT_DIAG,
                 tacc_u64_is_sexted_32(sym->offset),
                 "immediate out of range");
-    tacc_assert(ASSERT_DIAG,
-                (sym->offset->low < 4096) || ((sym->offset->low + 4096) < 4096),
-                "immediate out of range");
+    if (sym->offset->low >= 4096) {
+        checked_imm = sym->offset->low + 4096;
+        tacc_assert(ASSERT_DIAG, checked_imm < 4096, "immediate out of range");
+    }
     return sym->offset->low;
 }
 
@@ -351,6 +354,7 @@ static void tacc_target_asm_encode_pseudo_la(struct tacc_asm_statement *stmt,
 static void tacc_target_asm_encode_pseudo_li(struct tacc_asm_statement *stmt,
                                              struct tacc_asm_state *state) {
     uint32_t low;
+    uint32_t checked_imm;
     struct tacc_asm_symbol *imm;
     struct tacc_u64 imm_frag;
     uint32_t rd;
@@ -363,7 +367,8 @@ static void tacc_target_asm_encode_pseudo_li(struct tacc_asm_statement *stmt,
         ASSERT_DIAG, imm->name == NULL, "li cannot take address operand");
     low = imm->offset->low;
     if (tacc_u64_is_sexted_32(imm->offset)) {
-        if (low <= 2047 || ((low + 2048) <= 2047)) {
+        checked_imm = low + 2048;
+        if (low <= 2047 || checked_imm <= 2047) {
             /* addi rd, zero, low */
             tacc_target_asm_out32_le(
                 state, RISCV_OP(0x13, 0) | (rd << 7) | (low << 20));
