@@ -60,6 +60,7 @@ tacc_target_asm_parse_expr(struct tacc_file_iter *iter) {
 
 #define RISCV_OPI(opcode, funct3) ((opcode) | ((funct3) << 12))
 #define RISCV_OPS(opcode, funct3) ((opcode) | ((funct3) << 12))
+#define RISCV_FUNCT7(funct7) ((funct7) << 25)
 
 enum tacc_target_asm_encoding {
     RISCVENC_S,
@@ -556,6 +557,20 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "%dkind %dop %?rd, %?rs1, %Eimm",
                   RISCVENC_I,
                   RISCV_OPI(0x13, 0),
+                  "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "slli",
+                  "%dkind %dop %?rd, %?rs1, %Eimm",
+                  RISCVENC_I,
+                  RISCV_OPI(0x13, 1) | RISCV_FUNCT7(0),
+                  "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "srai",
+                  "%dkind %dop %?rd, %?rs1, %Eimm",
+                  RISCVENC_I,
+                  RISCV_OPI(0x13, 1) | RISCV_FUNCT7(0x20),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
