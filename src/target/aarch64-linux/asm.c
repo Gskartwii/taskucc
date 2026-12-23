@@ -3,6 +3,7 @@
 #include "taas.h"
 
 enum tacc_target_asm_op {
+    ASMOP_ADRP,
     ASMOP_MOVIMM,
     ASMOP_ADDSUBIMM,
     ASMOP_BITWISE_SHREG,
@@ -283,6 +284,12 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case ASMOP_MOVIMM:
         tacc_target_asm_movimm(state, stmt);
         break;
+    case ASMOP_ADRP:
+        tacc_asm_emit_reloc_a(state,
+                              tacc_asm_stmt_get_symbol(stmt, "imm"),
+                              0,
+                              275 /* R_AARCH64_ADR_PREL_PG_HI21 */);
+        break;
     }
 }
 
@@ -493,6 +500,8 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   ASMOP_MOVIMM,
                   0,
                   "@gpr32" /* rd */);
+    tacc_asm_form(
+        matcher, "adrp", "%dkind %?rd, %Eimm", ASMOP_ADRP, "@gpr" /* rd */);
     tacc_asm_form(matcher,
                   "mov",
                   "%dkind %dsf %dopc %?shift %dN %?rd, %drn %?rm",
