@@ -121,7 +121,11 @@ static uint32_t tacc_target_asm_stmt_get_imm(struct tacc_asm_statement *stmt,
     } else {
         low = tacc_asm_stmt_get_i32(stmt, "imm");
     }
-    mask = (((uint32_t) 1) << width) - 1;
+    tacc_assert(ASSERT_DIAG,
+                (low & (((uint32_t) 1 << shift) - 1)) == 0,
+                "low bits of immediate set");
+
+    mask = (((uint32_t) 1) << (shift + width)) - 1;
     if (is_signed) {
         tacc_assert(ASSERT_DIAG,
                     (low & ~mask) == 0 || (low & ~mask) == ~mask,
@@ -129,9 +133,6 @@ static uint32_t tacc_target_asm_stmt_get_imm(struct tacc_asm_statement *stmt,
     } else {
         tacc_assert(ASSERT_DIAG, low <= mask, "immediate out of bounds");
     }
-    tacc_assert(ASSERT_DIAG,
-                (low & (((uint32_t) 1 << shift) - 1)) == 0,
-                "low bits of immediate set");
 
     return (low >> shift) & mask;
 }
