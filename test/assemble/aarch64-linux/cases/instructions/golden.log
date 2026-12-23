@@ -9,3 +9,11 @@ Disassembly of section .text:
 	91407bff 	add	sp, sp, #0x1e, lsl #12
 	114077ff 	add	wsp, wsp, #0x1d, lsl #12
 	914073de 	add	x30, x30, #0x1c, lsl #12
+	a9000be1 	stp	x1, x2, [sp]
+	a9008be1 	stp	x1, x2, [sp, #8]
+	a8808be1 	stp	x1, x2, [sp], #8
+	a9808be1 	stp	x1, x2, [sp, #8]!
+	29000be1 	stp	w1, w2, [sp]
+	29010be1 	stp	w1, w2, [sp, #8]
+	28810be1 	stp	w1, w2, [sp], #8
+	29810be1 	stp	w1, w2, [sp, #8]!

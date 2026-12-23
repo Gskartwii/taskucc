@@ -4,6 +4,13 @@
 
 enum tacc_target_asm_op {
     ASMOP_ADDSUBIMM,
+    ASMOP_MEM_PAIR,
+};
+
+enum tacc_target_asm_memref_kind {
+    MEMREF_PLAIN,
+    MEMREF_POSTINDEX,
+    MEMREF_PREINDEX,
 };
 
 struct tacc_asm_target *tacc_asm_target_new(void) {
@@ -94,17 +101,38 @@ static uint32_t tacc_target_asm_stmt_get_reg(struct tacc_asm_statement *stmt,
     return tacc_asm_stmt_get_i32(stmt, name);
 }
 
-static uint32_t
-tacc_target_asm_stmt_get_imm12(struct tacc_asm_statement *stmt) {
+static uint32_t tacc_target_asm_stmt_get_imm(struct tacc_asm_statement *stmt,
+                                             uint32_t width,
+                                             uint32_t shift,
+                                             tacc_bool is_signed) {
     struct tacc_asm_symbol *sym;
+    uint32_t mask;
+    uint32_t low;
 
-    sym = tacc_asm_stmt_get_symbol(stmt, "imm");
-    tacc_assert(ASSERT_DIAG, sym->name == NULL, "symbol not permitted here");
-    tacc_assert(ASSERT_DIAG, sym->offset->high == 0, "immediate out of bounds");
-    tacc_assert(
-        ASSERT_DIAG, sym->offset->low < 4096, "immediate out of bounds");
+    if (tacc_asm_stmt_is_symbol(stmt, "imm")) {
+        sym = tacc_asm_stmt_get_symbol(stmt, "imm");
+        tacc_assert(
+            ASSERT_DIAG, sym->name == NULL, "symbol not permitted here");
+        tacc_assert(ASSERT_DIAG,
+                    tacc_u64_is_sexted_32(sym->offset),
+                    "immediate out of bounds");
+        low = sym->offset->low;
+    } else {
+        low = tacc_asm_stmt_get_i32(stmt, "imm");
+    }
+    mask = (((uint32_t) 1) << width) - 1;
+    if (is_signed) {
+        tacc_assert(ASSERT_DIAG,
+                    (low & ~mask) == 0 || (low & ~mask) == ~mask,
+                    "immediate out of bounds");
+    } else {
+        tacc_assert(ASSERT_DIAG, low <= mask, "immediate out of bounds");
+    }
+    tacc_assert(ASSERT_DIAG,
+                (low & (((uint32_t) 1 << shift) - 1)) == 0,
+                "low bits of immediate set");
 
-    return sym->offset->low;
+    return (low >> shift) & mask;
 }
 
 static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
@@ -115,7 +143,7 @@ static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
     if (!tacc_asm_stmt_is_symbol(sub, "imm")) {
         return 0;
     }
-    imm = tacc_target_asm_stmt_get_imm12(sub);
+    imm = tacc_target_asm_stmt_get_imm(sub, 4, 0, 0);
     tacc_assert(ASSERT_DIAG, imm == 12, "invalid lsl immediate: %u", imm);
     return 1;
 }
@@ -123,6 +151,8 @@ static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
     uint32_t kind;
+    uint32_t op;
+    struct tacc_asm_statement *memref;
 
     kind = tacc_asm_stmt_get_i32(stmt, "kind");
     switch ((enum tacc_target_asm_op) kind) {
@@ -131,10 +161,33 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
             state,
             (0x22 << 23) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
                 (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
-                (tacc_target_asm_stmt_get_imm12(stmt) << 10) |
+                (tacc_target_asm_stmt_get_imm(stmt, 12, 0, 0) << 10) |
                 (tacc_target_asm_stmt_get_sh(stmt) << 22) |
                 (tacc_asm_stmt_get_i32(stmt, "S") << 29) |
                 (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
+        break;
+    case ASMOP_MEM_PAIR:
+        memref = tacc_asm_stmt_get_sub(stmt, "mem");
+        if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_PLAIN) {
+            op = 2;
+        } else if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_POSTINDEX) {
+            op = 1;
+        } else {
+            op = 3;
+        }
+        tacc_target_asm_out32_le(
+            state,
+            (5 << 27) | (tacc_target_asm_stmt_get_reg(stmt, "rt")) |
+                (tacc_target_asm_stmt_get_reg(memref, "rn") << 5) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rt2") << 10) |
+                (tacc_target_asm_stmt_get_imm(
+                     memref,
+                     7,
+                     2 + (tacc_asm_stmt_get_i32(stmt, "opc") >> 1),
+                     1)
+                 << 15) |
+                (tacc_asm_stmt_get_i32(stmt, "L") << 22) | (op << 23) |
+                (tacc_asm_stmt_get_i32(stmt, "opc") << 30));
         break;
     }
 }
@@ -202,7 +255,23 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "@gpr32sp", "wsp %dreg", 31);
 
     tacc_asm_form(matcher, "@lsl12", ", lsl # %Eimm");
+    tacc_asm_form(matcher, "@lsl12", ", LSL # %Eimm");
     tacc_asm_form(matcher, "@lsl12", "%dimm", 0);
+
+    tacc_asm_form(matcher,
+                  "@memrefi",
+                  "%dkind [%?rn, #%Eimm]!",
+                  MEMREF_PREINDEX,
+                  "@gprsp");
+    tacc_asm_form(matcher,
+                  "@memrefi",
+                  "%dkind [%?rn], #%Eimm",
+                  MEMREF_POSTINDEX,
+                  "@gprsp");
+    tacc_asm_form(
+        matcher, "@memrefi", "%dkind [%?rn %dimm]", MEMREF_PLAIN, "@gprsp", 0);
+    tacc_asm_form(
+        matcher, "@memrefi", "%dkind [%?rn, #%Eimm]", MEMREF_PLAIN, "@gprsp");
 
     tacc_asm_form(matcher,
                   "sub",
@@ -224,4 +293,22 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32sp",
                   "@gpr32sp",
                   "@lsl12");
+    tacc_asm_form(matcher,
+                  "stp",
+                  "%dkind %dopc %dL %?rt, %?rt2, %?mem",
+                  ASMOP_MEM_PAIR,
+                  2,
+                  0,
+                  "@gpr",
+                  "@gpr",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "stp",
+                  "%dkind %dopc %dL %?rt, %?rt2, %?mem",
+                  ASMOP_MEM_PAIR,
+                  0,
+                  0,
+                  "@gpr32",
+                  "@gpr32",
+                  "@memrefi");
 }

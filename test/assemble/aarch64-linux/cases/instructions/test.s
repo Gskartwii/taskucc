@@ -4,3 +4,12 @@ sub x30, x30, #28
 sub sp, sp, #30, lsl #12
 sub wsp, wsp, #29, lsl #12
 sub x30, x30, #28, lsl #12
+
+stp x1, x2, [sp]
+stp x1, x2, [sp, #8]
+stp x1, x2, [sp], #8
+stp x1, x2, [sp, #8]!
+stp w1, w2, [sp]
+stp w1, w2, [sp, #8]
+stp w1, w2, [sp], #8
+stp w1, w2, [sp, #8]!
