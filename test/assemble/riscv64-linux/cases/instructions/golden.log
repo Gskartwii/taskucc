@@ -106,3 +106,4 @@ Disassembly of section .text:
 	00000467          	jalr	s0,zero # <x-0x170>
 	00038467          	jalr	s0,t2
 	00838467          	jalr	s0,8(t2)
+	00703433          	snez	s0,t2

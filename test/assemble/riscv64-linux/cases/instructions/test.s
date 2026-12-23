@@ -29,3 +29,5 @@ la s0, x
 jalr s0
 jalr s0, (t2)
 jalr s0, 8(t2)
+
+snez s0, t2
