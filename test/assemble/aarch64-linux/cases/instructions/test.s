@@ -22,3 +22,10 @@ mov x7, sp
 mov sp, x7
 mov w7, wsp
 mov wsp, w7
+
+str x7, [sp, #8]
+str x7, [sp], #8
+str x7, [sp, #8]!
+str w7, [sp, #8]
+str w7, [sp], #8
+str w7, [sp, #8]!

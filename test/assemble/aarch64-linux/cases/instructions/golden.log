@@ -24,3 +24,9 @@ Disassembly of section .text:
 	910000ff 	mov	sp, x7
 	110003e7 	mov	w7, wsp
 	110000ff 	mov	wsp, w7
+	f90007e7 	str	x7, [sp, #8]
+	f80007ef 	str	x15, [sp], #0
+	f8000fef 	str	x15, [sp, #0]!
+	b9000be7 	str	w7, [sp, #8]
+	b80007ef 	str	w15, [sp], #0
+	b8000fef 	str	w15, [sp, #0]!

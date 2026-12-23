@@ -6,6 +6,7 @@ enum tacc_target_asm_op {
     ASMOP_ADDSUBIMM,
     ASMOP_BITWISE_SHREG,
     ASMOP_MEM_PAIR,
+    ASMOP_MEM_LDST,
 };
 
 enum tacc_target_asm_memref_kind {
@@ -208,6 +209,26 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (tacc_asm_stmt_get_i32(stmt, "VR") << 26) |
                 (tacc_asm_stmt_get_i32(stmt, "opc") << 30));
         break;
+    case ASMOP_MEM_LDST:
+        memref = tacc_asm_stmt_get_sub(stmt, "mem");
+        if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_PLAIN) {
+            op = (1 << 24) |
+                 (tacc_target_asm_stmt_get_imm(
+                      memref, 12, tacc_asm_stmt_get_i32(stmt, "size"), 0)
+                  << 10);
+        } else if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_POSTINDEX) {
+            op = (1 << 10) | tacc_target_asm_stmt_get_imm(memref, 9, 0, 1);
+        } else {
+            op = (3 << 10) | tacc_target_asm_stmt_get_imm(memref, 9, 0, 1);
+        }
+        tacc_target_asm_out32_le(
+            state,
+            (7 << 27) | (tacc_target_asm_stmt_get_reg(stmt, "rt")) |
+                (tacc_target_asm_stmt_get_reg(memref, "rn") << 5) | op |
+                (tacc_asm_stmt_get_i32(stmt, "opc") << 22) |
+                (tacc_asm_stmt_get_i32(stmt, "VR") << 26) |
+                (tacc_asm_stmt_get_i32(stmt, "size") << 30));
+        break;
     }
 }
 
@@ -347,6 +368,25 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   4,
                   "@qreg",
                   "@qreg",
+                  "@memrefi");
+
+    tacc_asm_form(matcher,
+                  "str",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  3,
+                  0,
+                  0,
+                  "@gpr",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "str",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  2,
+                  0,
+                  0,
+                  "@gpr32",
                   "@memrefi");
 
     tacc_asm_form(matcher,
