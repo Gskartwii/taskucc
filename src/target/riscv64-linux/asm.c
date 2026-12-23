@@ -283,15 +283,24 @@ static void tacc_target_asm_encode_b(struct tacc_asm_statement *stmt,
     rs2 = tacc_target_asm_stmt_get_reg(stmt, "rs2");
     imm = tacc_asm_stmt_get_symbol(stmt, "imm");
 
-    encoded = opcode;
+    /*
+     * Tather than emitting the requested B instruction, unrelax into b<!cc> +8;
+     * j <imm>. This avoids going out of range for longer jumps (> +/-4k).
+     */
+
+    /* flip condition */
+    encoded = opcode ^ (1 << 12);
     encoded = encoded | (rs1 << 15);
     encoded = encoded | (rs2 << 20);
+    /* b +8 */
+    encoded = encoded | (8 << 7);
+    tacc_target_asm_out32_le(state, encoded);
 
     tacc_assert(ASSERT_DIAG,
                 imm->relocation_spec == 0 && imm->name != NULL,
                 "need symbol expression for B encoding");
-
-    tacc_asm_emit_reloc_a(state, imm, 0, 16 /* R_RISCV_BRANCH */);
+    encoded = 0x6F /* jal x0, ... */;
+    tacc_asm_emit_reloc_a(state, imm, 0, 17 /* R_RISCV_JAL */);
     tacc_target_asm_out32_le(state, encoded);
 }
 
