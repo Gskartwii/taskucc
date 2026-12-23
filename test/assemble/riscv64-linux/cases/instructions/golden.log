@@ -4,6 +4,9 @@ Disassembly of section .text:
 
 <.text>:
 	0083b423          	sd	s0,8(t2)
+	0083b023          	sd	s0,0(t2)
+	0083a423          	sw	s0,8(t2)
+	0083a023          	sw	s0,0(t2)
 	00338413          	addi	s0,t2,3
 	ffd38413          	addi	s0,t2,-3
 	00800413          	li	s0,8

@@ -92,24 +92,42 @@ static uint32_t tacc_target_asm_stmt_get_reg(struct tacc_asm_statement *stmt,
     return tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, name), "reg");
 }
 
+static uint32_t tacc_target_asm_stmt_get_smallimm(
+    struct tacc_asm_statement *stmt, const char *name) {
+    struct tacc_asm_symbol *sym;
+    if (tacc_asm_stmt_is_symbol(stmt, name)) {
+        sym = tacc_asm_stmt_get_symbol(stmt, name);
+        tacc_assert(ASSERT_DIAG, sym->name == NULL, "symbol not accepted here");
+        tacc_assert(ASSERT_DIAG,
+                    tacc_u64_is_sexted_32(sym->offset),
+                    "immediate out of range");
+        tacc_assert(ASSERT_DIAG,
+                    (sym->offset->low < 4096) ||
+                        ((sym->offset->low + 4096) < 4096),
+                    "immediate out of range");
+        return sym->offset->low;
+    }
+    return tacc_asm_stmt_get_i32(stmt, name);
+}
+
 static void tacc_target_asm_encode_s(struct tacc_asm_statement *stmt,
                                      struct tacc_asm_state *state) {
     uint32_t opcode;
     uint32_t rs1;
     uint32_t rs2;
     uint32_t encoded;
-    struct tacc_asm_symbol *imm;
+    uint32_t imm;
 
     opcode = tacc_asm_stmt_get_i32(stmt, "op");
     rs2 = tacc_target_asm_stmt_get_reg(stmt, "rs2");
-    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+    imm = tacc_target_asm_stmt_get_smallimm(stmt, "imm");
     rs1 = tacc_target_asm_stmt_get_reg(stmt, "rs1");
 
     encoded = opcode;
-    encoded = encoded | (((imm->offset->low) & 0x1F) << 7);
+    encoded = encoded | ((imm & 0x1F) << 7);
     encoded = encoded | (rs1 << 15);
     encoded = encoded | (rs2 << 20);
-    encoded = encoded | (((imm->offset->low) >> 5) << 25);
+    encoded = encoded | ((imm >> 5) << 25);
 
     tacc_target_asm_out32_le(state, encoded);
 }
@@ -131,6 +149,27 @@ static void tacc_target_asm_encode_i(struct tacc_asm_statement *stmt,
     encoded = encoded | (rs1 << 15);
     encoded = encoded | (rd << 7);
     encoded = encoded | ((imm->offset->low) << 20);
+
+    tacc_target_asm_out32_le(state, encoded);
+}
+
+static void tacc_target_asm_encode_r(struct tacc_asm_statement *stmt,
+                                     struct tacc_asm_state *state) {
+    uint32_t opcode;
+    uint32_t rs1;
+    uint32_t rs2;
+    uint32_t rd;
+    uint32_t encoded;
+
+    opcode = tacc_asm_stmt_get_i32(stmt, "op");
+    rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
+    rs1 = tacc_target_asm_stmt_get_reg(stmt, "rs1");
+    rs2 = tacc_target_asm_stmt_get_reg(stmt, "rs2");
+
+    encoded = opcode;
+    encoded = encoded | (rs1 << 15);
+    encoded = encoded | (rs2 << 20);
+    encoded = encoded | (rd << 7);
 
     tacc_target_asm_out32_le(state, encoded);
 }
@@ -192,6 +231,8 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_encode_i(stmt, state);
         break;
     case RISCVENC_R:
+        tacc_target_asm_encode_r(stmt, state);
+        break;
     case RISCVENC_U:
     case RISCVENC_J:
     case RISCVENC_B:
@@ -297,19 +338,53 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_init_float_regs(matcher, "f30", "ft10", 30);
     tacc_target_asm_init_float_regs(matcher, "f31", "ft11", 31);
 
+    /*
+     * Load/store syntax is locally ambiguous. First try parsing as offset-0,
+     * then fall back to parsing an offset expression.
+     */
     tacc_asm_form(matcher,
                   "sd",
-                  "%dkind %dop %?rs2, %eimm ( %?rs1 )",
+                  "%dkind %dop %?rs2, %dimm(%?rs1)",
                   RISCVENC_S,
                   RISCV_OPS(0x23, 3),
                   "@reg",
                   0,
                   "@reg");
     tacc_asm_form(matcher,
+                  "sd",
+                  "%dkind %dop %?rs2, %Eimm(%?rs1)",
+                  RISCVENC_S,
+                  RISCV_OPS(0x23, 3),
+                  "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "sw",
+                  "%dkind %dop %?rs2, %dimm(%?rs1)",
+                  RISCVENC_S,
+                  RISCV_OPS(0x23, 2),
+                  "@reg",
+                  0,
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "sw",
+                  "%dkind %dop %?rs2, %Eimm(%?rs1)",
+                  RISCVENC_S,
+                  RISCV_OPS(0x23, 2),
+                  "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
                   "addi",
                   "%dkind %dop %?rd, %?rs1, %Eimm",
                   RISCVENC_I,
                   RISCV_OPI(0x13, 0),
+                  "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "add",
+                  "%dkind %dop %?rd, %?rs1, %?rs2",
+                  RISCVENC_R,
+                  RISCV_OPI(0x33, 0),
+                  "@reg",
                   "@reg",
                   "@reg");
 
