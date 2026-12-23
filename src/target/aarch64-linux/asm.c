@@ -408,6 +408,24 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   0,
                   "@gpr32",
                   "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldr",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  3,
+                  0,
+                  1,
+                  "@gpr",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldr",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  2,
+                  0,
+                  1,
+                  "@gpr32",
+                  "@memrefi");
 
     tacc_asm_form(matcher,
                   "mov",
