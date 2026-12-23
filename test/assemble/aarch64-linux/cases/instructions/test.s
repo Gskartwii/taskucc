@@ -13,3 +13,6 @@ stp w1, w2, [sp]
 stp w1, w2, [sp, #8]
 stp w1, w2, [sp], #8
 stp w1, w2, [sp, #8]!
+
+mov x7, x8
+mov w7, w8

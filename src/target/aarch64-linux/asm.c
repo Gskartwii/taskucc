@@ -4,6 +4,7 @@
 
 enum tacc_target_asm_op {
     ASMOP_ADDSUBIMM,
+    ASMOP_BITWISE_SHREG,
     ASMOP_MEM_PAIR,
 };
 
@@ -166,6 +167,25 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (tacc_asm_stmt_get_i32(stmt, "S") << 29) |
                 (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
         break;
+    case ASMOP_BITWISE_SHREG:
+        tacc_target_asm_out32_le(
+            state,
+            (0xA << 24) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
+                (tacc_target_asm_stmt_get_imm(
+                     tacc_asm_stmt_get_sub(stmt, "shift"),
+                     5 + tacc_asm_stmt_get_i32(stmt, "sf"),
+                     0,
+                     0)
+                 << 10) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rm") << 16) |
+                (tacc_asm_stmt_get_i32(stmt, "N") << 21) |
+                (tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, "shift"),
+                                       "shift")
+                 << 22) |
+                (tacc_asm_stmt_get_i32(stmt, "opc") << 29) |
+                (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
+        break;
     case ASMOP_MEM_PAIR:
         memref = tacc_asm_stmt_get_sub(stmt, "mem");
         if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_PLAIN) {
@@ -258,6 +278,8 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "@lsl12", ", LSL # %Eimm");
     tacc_asm_form(matcher, "@lsl12", "%dimm", 0);
 
+    tacc_asm_form(matcher, "@lsl0", "%dshift %dimm", 0, 0);
+
     tacc_asm_form(matcher,
                   "@memrefi",
                   "%dkind [%?rn, #%Eimm]!",
@@ -311,4 +333,27 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32",
                   "@gpr32",
                   "@memrefi");
+
+    tacc_asm_form(matcher,
+                  "mov",
+                  "%dkind %dsf %dopc %?shift %dN %?rd, %drn %?rm",
+                  ASMOP_BITWISE_SHREG,
+                  1,       /* sf */
+                  1,       /* opc */
+                  "@lsl0", /* shift */
+                  0,       /* N */
+                  "@gpr",  /* rm */
+                  31,      /* rn */
+                  "@gpr" /* rd */);
+    tacc_asm_form(matcher,
+                  "mov",
+                  "%dkind %dsf %dopc %?shift %dN %?rd, %drn %?rm",
+                  ASMOP_BITWISE_SHREG,
+                  0,        /* sf */
+                  1,        /* opc */
+                  "@lsl0",  /* shift */
+                  0,        /* N */
+                  "@gpr32", /* rm */
+                  31,       /* rn */
+                  "@gpr32" /* rd */);
 }
