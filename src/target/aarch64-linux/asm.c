@@ -317,6 +317,26 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, "@memrefi", "%dkind [%?rn, #%Eimm]", MEMREF_PLAIN, "@gprsp");
 
     tacc_asm_form(matcher,
+                  "add",
+                  "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
+                  ASMOP_ADDSUBIMM,
+                  1,
+                  0,
+                  0,
+                  "@gprsp",
+                  "@gprsp",
+                  "@lsl12");
+    tacc_asm_form(matcher,
+                  "add",
+                  "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
+                  ASMOP_ADDSUBIMM,
+                  0,
+                  0,
+                  0,
+                  "@gpr32sp",
+                  "@gpr32sp",
+                  "@lsl12");
+    tacc_asm_form(matcher,
                   "sub",
                   "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
                   ASMOP_ADDSUBIMM,
