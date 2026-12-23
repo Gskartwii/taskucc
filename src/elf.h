@@ -109,7 +109,7 @@ struct tacc_elf_relocation {
     uint32_t modified_offset;
 
     /* The relocation type identifier. */
-    uint8_t reloc_type;
+    uint32_t reloc_type;
 
     /* Symbol from whose address the fixup is derived. */
     struct tacc_elf_symbol *symbol;

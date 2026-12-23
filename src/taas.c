@@ -1006,7 +1006,7 @@ void tacc_asm_out8(struct tacc_asm_state *state, uint8_t data) {
 void tacc_asm_emit_reloc_a(struct tacc_asm_state *state,
                            struct tacc_asm_symbol *symbol,
                            int32_t adjustment,
-                           uint8_t reloc_type) {
+                           uint32_t reloc_type) {
     struct tacc_elf_symbol *sym;
     struct tacc_elf_relocation *reloc;
 
