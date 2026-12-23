@@ -13,6 +13,9 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
     return target;
 }
 
+#define RISCV_OPI(opcode, funct3) ((opcode) | ((funct3) << 12))
+#define RISCV_OPS(opcode, funct3) ((opcode) | ((funct3) << 12))
+
 enum tacc_target_asm_encoding {
     RISCVENC_S,
     RISCVENC_R,
@@ -20,6 +23,8 @@ enum tacc_target_asm_encoding {
     RISCVENC_U,
     RISCVENC_J,
     RISCVENC_B,
+
+    RISCVENC_PSEUDO_LI,
 };
 
 static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
@@ -130,6 +135,50 @@ static void tacc_target_asm_encode_i(struct tacc_asm_statement *stmt,
     tacc_target_asm_out32_le(state, encoded);
 }
 
+static void tacc_target_asm_encode_pseudo_li(struct tacc_asm_statement *stmt,
+                                             struct tacc_asm_state *state) {
+    uint32_t low;
+    struct tacc_asm_symbol *imm;
+    struct tacc_u64 imm_frag;
+    uint32_t rd;
+    int i;
+
+    rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
+    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+
+    tacc_assert(
+        ASSERT_DIAG, imm->name == NULL, "li cannot take address operand");
+    low = imm->offset->low;
+    if (tacc_u64_is_sexted_32(imm->offset)) {
+        if (low <= 2047 || ((low + 2048) <= 2047)) {
+            /* addi rd, zero, low */
+            tacc_target_asm_out32_le(
+                state, RISCV_OPI(0x13, 0) | (rd << 7) | (low << 20));
+            return;
+        }
+        /* lui rd, %hi(low) */
+        tacc_target_asm_out32_le(
+            state, 0x37 | (rd << 7) | (((low + 0x800) >> 12) << 12));
+        /* addi rd, rd, %lo(low) */
+        tacc_target_asm_out32_le(
+            state, RISCV_OPI(0x13, 0) | (rd << 7) | (rd << 15) | (low << 20));
+        return;
+    }
+
+    /* li rd, 0 */
+    tacc_target_asm_out32_le(state, RISCV_OPI(0x13, 0) | (rd << 7));
+    for (i = 0; i < 8; i = i + 1) {
+        tacc_u64_rsh_n(&imm_frag, imm->offset, (56 - i * 8));
+        /* slli rd, rd, 8 */
+        tacc_target_asm_out32_le(
+            state, RISCV_OPI(0x13, 1) | (rd << 7) | (rd << 15) | (8 << 20));
+        /* addi rd, rd, low & 0xFF */
+        tacc_target_asm_out32_le(state,
+                                 RISCV_OPI(0x13, 0) | (rd << 7) | (rd << 15) |
+                                     ((imm_frag.low & 0xFF) << 20));
+    }
+}
+
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
     uint32_t kind;
@@ -147,6 +196,9 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case RISCVENC_J:
     case RISCVENC_B:
         tacc_assert(ASSERT_TODO, 0, "encoding");
+        break;
+    case RISCVENC_PSEUDO_LI:
+        tacc_target_asm_encode_pseudo_li(stmt, state);
         break;
     }
 }
@@ -177,9 +229,6 @@ static void tacc_target_asm_init_float_regs(struct tacc_asm_matcher *matcher,
     tacc_asm_form(matcher, "@freg", "%s %dreg", name_n, i);
     tacc_asm_form(matcher, "@freg", "%s %dreg", name_alias, i);
 }
-
-#define RISCV_OPI(opcode, funct3) ((opcode) | ((funct3) << 12))
-#define RISCV_OPS(opcode, funct3) ((opcode) | ((funct3) << 12))
 
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_init_regs(matcher, "x0", "zero", 0);
@@ -262,6 +311,8 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   RISCVENC_I,
                   RISCV_OPI(0x13, 0),
                   "@reg",
-                  "@reg",
-                  0);
+                  "@reg");
+
+    tacc_asm_form(
+        matcher, "li", "%dkind %?rd, %Eimm", RISCVENC_PSEUDO_LI, "@reg");
 }

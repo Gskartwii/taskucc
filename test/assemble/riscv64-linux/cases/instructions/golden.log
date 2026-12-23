@@ -6,3 +6,85 @@ Disassembly of section .text:
 	0083b423          	sd	s0,8(t2)
 	00338413          	addi	s0,t2,3
 	ffd38413          	addi	s0,t2,-3
+	00800413          	li	s0,8
+	ff800413          	li	s0,-8
+	fffff437          	lui	s0,0xfffff
+	00040413          	mv	s0,s0
+	fffff437          	lui	s0,0xfffff
+	00140413          	addi	s0,s0,1 # 
+	00001437          	lui	s0,0x1
+	fff40413          	addi	s0,s0,-1 # 
+	00001437          	lui	s0,0x1
+	00040413          	mv	s0,s0
+	00000413          	li	s0,0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	08040413          	addi	s0,s0,128 # 
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	80000437          	lui	s0,0x80000
+	fff40413          	addi	s0,s0,-1 # 
+	80000437          	lui	s0,0x80000
+	00040413          	mv	s0,s0
+	00000413          	li	s0,0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	08040413          	addi	s0,s0,128 # 
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00000413          	li	s0,0
+	00841413          	slli	s0,s0,0x8
+	07f40413          	addi	s0,s0,127
+	00841413          	slli	s0,s0,0x8
+	0ff40413          	addi	s0,s0,255
+	00841413          	slli	s0,s0,0x8
+	0ff40413          	addi	s0,s0,255
+	00841413          	slli	s0,s0,0x8
+	0ff40413          	addi	s0,s0,255
+	00841413          	slli	s0,s0,0x8
+	0ff40413          	addi	s0,s0,255
+	00841413          	slli	s0,s0,0x8
+	0ff40413          	addi	s0,s0,255
+	00841413          	slli	s0,s0,0x8
+	0ff40413          	addi	s0,s0,255
+	00841413          	slli	s0,s0,0x8
+	0ff40413          	addi	s0,s0,255
+	00000413          	li	s0,0
+	00841413          	slli	s0,s0,0x8
+	08040413          	addi	s0,s0,128
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0
+	00841413          	slli	s0,s0,0x8
+	00040413          	mv	s0,s0

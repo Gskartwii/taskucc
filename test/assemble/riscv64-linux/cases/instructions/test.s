@@ -1,3 +1,15 @@
 sd s0, 8(t2)
 addi s0, t2, 3
 addi s0, t2, -3
+li s0, 8
+li s0, -8
+li s0, -4096
+li s0, -4095
+li s0, 4095
+li s0, 4096
+li s0, 0x80000000
+li s0, 0x7fffffff
+li s0, -0x80000000
+li s0, 0x800000000000
+li s0, 0x7fffffffffffffff
+li s0, 0x8000000000000000
