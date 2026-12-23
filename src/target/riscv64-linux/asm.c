@@ -870,7 +870,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "sraw",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0x3B, 1) | RISCV_FUNCT7(0x20),
+                  RISCV_OP(0x3B, 5) | RISCV_FUNCT7(0x20),
                   "@reg",
                   "@reg",
                   "@reg");
