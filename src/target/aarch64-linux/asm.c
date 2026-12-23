@@ -1,5 +1,10 @@
 #include "target/asm.h"
 #include "soft_u64.h"
+#include "taas.h"
+
+enum tacc_target_asm_op {
+    ASMOP_ADDSUBIMM,
+};
 
 struct tacc_asm_target *tacc_asm_target_new(void) {
     struct tacc_asm_target *target;
@@ -16,6 +21,14 @@ struct tacc_asm_symbol *
 tacc_target_asm_parse_expr(struct tacc_file_iter *iter) {
     TACC_UNUSED(iter);
     return NULL;
+}
+
+static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
+                                     uint32_t val) {
+    tacc_asm_out8(state, val & 0xFF);
+    tacc_asm_out8(state, (val >> 8) & 0xFF);
+    tacc_asm_out8(state, (val >> 16) & 0xFF);
+    tacc_asm_out8(state, (val >> 24) & 0xFF);
 }
 
 void tacc_target_asm_output_8byte(struct tacc_asm_state *state,
@@ -73,12 +86,57 @@ tacc_bool tacc_target_asm_part_match(struct tacc_asm_statement *stmt,
     tacc_assert(ASSERT_TODO, 0, "asm part match");
 }
 
+static uint32_t tacc_target_asm_stmt_get_reg(struct tacc_asm_statement *stmt,
+                                             const char *name) {
+    if (tacc_asm_stmt_is_sub(stmt, name)) {
+        return tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, name), "reg");
+    }
+    return tacc_asm_stmt_get_i32(stmt, name);
+}
+
+static uint32_t
+tacc_target_asm_stmt_get_imm12(struct tacc_asm_statement *stmt) {
+    struct tacc_asm_symbol *sym;
+
+    sym = tacc_asm_stmt_get_symbol(stmt, "imm");
+    tacc_assert(ASSERT_DIAG, sym->name == NULL, "symbol not permitted here");
+    tacc_assert(ASSERT_DIAG, sym->offset->high == 0, "immediate out of bounds");
+    tacc_assert(
+        ASSERT_DIAG, sym->offset->low < 4096, "immediate out of bounds");
+
+    return sym->offset->low;
+}
+
+static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
+    struct tacc_asm_statement *sub;
+    uint32_t imm;
+
+    sub = tacc_asm_stmt_get_sub(stmt, "sh");
+    if (!tacc_asm_stmt_is_symbol(sub, "imm")) {
+        return 0;
+    }
+    imm = tacc_target_asm_stmt_get_imm12(sub);
+    tacc_assert(ASSERT_DIAG, imm == 12, "invalid lsl immediate: %u", imm);
+    return 1;
+}
+
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
-    TACC_UNUSED(stmt);
-    TACC_UNUSED(state);
+    uint32_t kind;
 
-    tacc_assert(ASSERT_TODO, 0, "asm process statement");
+    kind = tacc_asm_stmt_get_i32(stmt, "kind");
+    switch ((enum tacc_target_asm_op) kind) {
+    case ASMOP_ADDSUBIMM:
+        tacc_target_asm_out32_le(
+            state,
+            (0x22 << 23) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
+                (tacc_target_asm_stmt_get_imm12(stmt) << 10) |
+                (tacc_target_asm_stmt_get_sh(stmt) << 22) |
+                (tacc_asm_stmt_get_i32(stmt, "S") << 29) |
+                (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
+        break;
+    }
 }
 
 void tacc_target_asm_statement_part_free(
@@ -142,4 +200,28 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "@gprsp", "sp %dreg", 31);
     tacc_asm_form(matcher, "@gpr32", "wzr %dreg", 31);
     tacc_asm_form(matcher, "@gpr32sp", "wsp %dreg", 31);
+
+    tacc_asm_form(matcher, "@lsl12", ", lsl # %Eimm");
+    tacc_asm_form(matcher, "@lsl12", "%dimm", 0);
+
+    tacc_asm_form(matcher,
+                  "sub",
+                  "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
+                  ASMOP_ADDSUBIMM,
+                  1,
+                  0,
+                  1,
+                  "@gprsp",
+                  "@gprsp",
+                  "@lsl12");
+    tacc_asm_form(matcher,
+                  "sub",
+                  "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
+                  ASMOP_ADDSUBIMM,
+                  0,
+                  0,
+                  1,
+                  "@gpr32sp",
+                  "@gpr32sp",
+                  "@lsl12");
 }

@@ -1,0 +1,11 @@
+
+
+Disassembly of section .text:
+
+<.text>:
+	91007bff 	add	sp, sp, #0x1e
+	110077ff 	add	wsp, wsp, #0x1d
+	910073de 	add	x30, x30, #0x1c
+	91407bff 	add	sp, sp, #0x1e, lsl #12
+	114077ff 	add	wsp, wsp, #0x1d, lsl #12
+	914073de 	add	x30, x30, #0x1c, lsl #12
