@@ -138,17 +138,17 @@ static void tacc_target_asm_encode_i(struct tacc_asm_statement *stmt,
     uint32_t rs1;
     uint32_t rd;
     uint32_t encoded;
-    struct tacc_asm_symbol *imm;
+    uint32_t imm;
 
     opcode = tacc_asm_stmt_get_i32(stmt, "op");
     rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
-    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+    imm = tacc_target_asm_stmt_get_smallimm(stmt, "imm");
     rs1 = tacc_target_asm_stmt_get_reg(stmt, "rs1");
 
     encoded = opcode;
     encoded = encoded | (rs1 << 15);
     encoded = encoded | (rd << 7);
-    encoded = encoded | ((imm->offset->low) << 20);
+    encoded = encoded | (imm << 20);
 
     tacc_target_asm_out32_le(state, encoded);
 }
@@ -390,4 +390,12 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
 
     tacc_asm_form(
         matcher, "li", "%dkind %?rd, %Eimm", RISCVENC_PSEUDO_LI, "@reg");
+    tacc_asm_form(matcher,
+                  "mv",
+                  "%dkind %dop %?rd, %?rs1 %dimm",
+                  RISCVENC_I,
+                  RISCV_OPI(0x13, 0),
+                  "@reg",
+                  "@reg",
+                  0);
 }
