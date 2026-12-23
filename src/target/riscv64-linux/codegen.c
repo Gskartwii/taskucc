@@ -147,28 +147,15 @@ static char *tacc_target_f_register_name(enum tacc_target_register_float reg) {
 void tacc_target_cg_int(struct tacc_cg_state *state, struct tacc_val *val) {
     enum tacc_target_register register_place;
     char *reg;
+    size_t i;
 
     register_place = tacc_target_cg_alloc_reg(state, REG_VOLATILE);
     reg = tacc_target_register_as_64(register_place);
     tacc_cg_output(state, "\n\t li %s, 0x%x", reg, val->value.int_value->high);
-    tacc_cg_output(state, "\n\t slli %s, %s, 11", reg, reg);
-    tacc_cg_output(state,
-                   "\n\t addi %s, %s, 0x%x",
-                   reg,
-                   reg,
-                   (val->value.int_value->low >> ((unsigned) 21)) & 0x7FF);
-    tacc_cg_output(state, "\n\t slli %s, %s, 11", reg, reg);
-    tacc_cg_output(state,
-                   "\n\t addi %s, %s, 0x%x",
-                   reg,
-                   reg,
-                   (val->value.int_value->low >> ((unsigned) 10)) & 0x7FF);
-    tacc_cg_output(state, "\n\t slli %s, %s, 10", reg, reg);
-    tacc_cg_output(state,
-                   "\n\t addi %s, %s, 0x%x",
-                   reg,
-                   reg,
-                   val->value.int_value->low & 0x3FF);
+    for (i = 0; i < 32; i = i + 4) {
+        tacc_cg_output(
+            state, "%x", (val->value.int_value->low >> (28 - i)) & 0xF);
+    }
 
     tacc_cg_push_reg(state, register_place, val->type);
 }
