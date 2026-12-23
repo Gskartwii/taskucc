@@ -650,6 +650,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   RISCV_OP(0x37, 0),
                   "@reg");
 
+    /* sltu rd, zero, rs2 */
     tacc_asm_form(matcher,
                   "snez",
                   "%dkind %dop %?rd, %drs1 %?rs2",
@@ -658,6 +659,15 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@reg",
                   0,
                   "@reg");
+    /* sltiu rd, rs2, 1 */
+    tacc_asm_form(matcher,
+                  "seqz",
+                  "%dkind %dop %?rd, %?rs1 %dimm",
+                  RISCVENC_I,
+                  RISCV_OP(0x13, 3),
+                  "@reg",
+                  "@reg",
+                  1);
 
     tacc_asm_form(matcher,
                   "beq",
