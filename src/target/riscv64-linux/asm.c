@@ -248,6 +248,29 @@ static void tacc_target_asm_encode_u(struct tacc_asm_statement *stmt,
     tacc_target_asm_out32_le(state, encoded);
 }
 
+static void tacc_target_asm_encode_j(struct tacc_asm_statement *stmt,
+                                     struct tacc_asm_state *state) {
+    uint32_t opcode;
+    uint32_t rd;
+    uint32_t encoded;
+    struct tacc_asm_symbol *imm;
+
+    opcode = tacc_asm_stmt_get_i32(stmt, "op");
+    rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
+    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+
+    encoded = opcode;
+    encoded = encoded | (rd << 7);
+    encoded = encoded | (imm->offset->high << 20);
+
+    tacc_assert(ASSERT_DIAG,
+                imm->relocation_spec == 0 && imm->name != NULL,
+                "need symbol expression for J encoding");
+
+    tacc_asm_emit_reloc_a(state, imm, 0, 17 /* R_RISCV_JAL */);
+    tacc_target_asm_out32_le(state, encoded);
+}
+
 static void tacc_target_asm_encode_r(struct tacc_asm_statement *stmt,
                                      struct tacc_asm_state *state) {
     uint32_t opcode;
@@ -356,6 +379,8 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_encode_u(stmt, state);
         break;
     case RISCVENC_J:
+        tacc_target_asm_encode_j(stmt, state);
+        break;
     case RISCVENC_B:
         tacc_assert(ASSERT_TODO, 0, "encoding");
         break;
@@ -564,6 +589,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@reg",
                   0,
                   0);
+    tacc_asm_form(matcher, "j", "%dkind %dop %drd %Eimm", RISCVENC_J, 0x6F, 0);
     tacc_asm_form(matcher,
                   "add",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
