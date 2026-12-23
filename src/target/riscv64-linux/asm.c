@@ -679,4 +679,12 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@reg",
                   "@reg",
                   0);
+    tacc_asm_form(matcher,
+                  "ret",
+                  "%dkind %dop %drd %dimm %drs1",
+                  RISCVENC_I,
+                  RISCV_OP(0x67, 0),
+                  0,
+                  0,
+                  1 /* rs1=ra */);
 }

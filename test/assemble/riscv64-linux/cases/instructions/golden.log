@@ -109,3 +109,4 @@ Disassembly of section .text:
 	00703433          	snez	s0,t2
 	00740063          	beq	s0,t2,<x+0x1c>
 			R_RISCV_BRANCH	x
+	00008067          	ret
