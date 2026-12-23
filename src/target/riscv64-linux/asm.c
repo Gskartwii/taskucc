@@ -479,6 +479,21 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
+                  "ld",
+                  "%dkind %dop %?rd, %dimm(%?rs1)",
+                  RISCVENC_I,
+                  RISCV_OPS(0x3, 3),
+                  "@reg",
+                  0,
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "ld",
+                  "%dkind %dop %?rd, %Eimm(%?rs1)",
+                  RISCVENC_I,
+                  RISCV_OPS(0x3, 3),
+                  "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
                   "sw",
                   "%dkind %dop %?rs2, %dimm(%?rs1)",
                   RISCVENC_S,
@@ -491,6 +506,21 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "%dkind %dop %?rs2, %Eimm(%?rs1)",
                   RISCVENC_S,
                   RISCV_OPS(0x23, 2),
+                  "@reg",
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "lw",
+                  "%dkind %dop %?rd, %dimm(%?rs1)",
+                  RISCVENC_I,
+                  RISCV_OPS(0x3, 2),
+                  "@reg",
+                  0,
+                  "@reg");
+    tacc_asm_form(matcher,
+                  "lw",
+                  "%dkind %dop %?rd, %Eimm(%?rs1)",
+                  RISCVENC_I,
+                  RISCV_OPS(0x3, 2),
                   "@reg",
                   "@reg");
     tacc_asm_form(matcher,
