@@ -1017,6 +1017,28 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32", /* rm */
                   31,       /* rd */
                   "@shror_opt");
+    tacc_asm_form(matcher,
+                  "eor",
+                  "%dkind %dsf %dopc %dN %?rd, %?rn, %?rm %?shift",
+                  ASMOP_BITWISE_SHREG,
+                  1,      /* sf */
+                  2,      /* opc */
+                  0,      /* N */
+                  "@gpr", /* rd */
+                  "@gpr", /* rn */
+                  "@gpr", /* rm */
+                  "@shror_opt");
+    tacc_asm_form(matcher,
+                  "eor",
+                  "%dkind %dsf %dopc %dN %?rd, %?rn, %?rm %?shift",
+                  ASMOP_BITWISE_SHREG,
+                  0,        /* sf */
+                  2,        /* opc */
+                  0,        /* N */
+                  "@gpr32", /* rd */
+                  "@gpr32", /* rn */
+                  "@gpr32", /* rm */
+                  "@shror_opt");
 
     tacc_asm_form(matcher, "ret", "%dkind %?rn", ASMOP_RET, "@gpr");
     tacc_asm_form(matcher, "ret", "%dkind %drn", ASMOP_RET, 30);
