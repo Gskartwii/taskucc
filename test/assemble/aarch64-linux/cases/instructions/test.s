@@ -44,3 +44,5 @@ x:
 
 adrp x2, x
 add x2, x2, :lo12:x
+
+blr x2

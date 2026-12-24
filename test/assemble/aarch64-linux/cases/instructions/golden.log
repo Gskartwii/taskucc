@@ -51,3 +51,4 @@ Disassembly of section .text:
 			R_AARCH64_ADR_PREL_PG_HI21	x
 	91000042 	add	x2, x2, #0x0
 			R_AARCH64_ADD_ABS_LO12_NC	x
+	d63f0040 	blr	x2
