@@ -1245,4 +1245,22 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32",
                   "@gpr32",
                   "@gpr32");
+    tacc_asm_form(matcher,
+                  "udiv",
+                  "%dkind %dsf %do1 %?rd, %?rn, %?rm",
+                  ASMOP_DIV,
+                  1,
+                  0,
+                  "@gpr",
+                  "@gpr",
+                  "@gpr");
+    tacc_asm_form(matcher,
+                  "udiv",
+                  "%dkind %dsf %do1 %?rd, %?rn, %?rm",
+                  ASMOP_DIV,
+                  0,
+                  0,
+                  "@gpr32",
+                  "@gpr32",
+                  "@gpr32");
 }
