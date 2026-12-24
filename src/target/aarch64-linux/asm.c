@@ -391,10 +391,17 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         memref = tacc_asm_stmt_get_sub(stmt, "mem");
         imm = tacc_target_asm_stmt_get_imm(memref);
         if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_PLAIN) {
-            op = (1 << 24) |
-                 (tacc_target_asm_check_imm_bounds(
-                      imm, 12, tacc_asm_stmt_get_i32(stmt, "size"), 0)
-                  << 10);
+            imm2 = tacc_asm_stmt_get_i32(stmt, "size");
+            if (((imm >> 31) != 0) ||
+                ((imm & (((uint32_t) 1 << imm2) - 1)) != 0)) {
+                /* let's use unscaled form instead */
+                op = (tacc_target_asm_check_imm_bounds(imm, 9, 0, 1) << 12);
+            } else {
+                op = (1 << 24) |
+                     (tacc_target_asm_check_imm_bounds(
+                          imm, 12, tacc_asm_stmt_get_i32(stmt, "size"), 0)
+                      << 10);
+            }
         } else if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_POSTINDEX) {
             op = (1 << 10) | tacc_target_asm_check_imm_bounds(imm, 9, 0, 1);
         } else {
