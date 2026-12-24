@@ -485,7 +485,8 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         break;
     case ASMOP_RET:
         tacc_target_asm_out32_le(
-            state, 0xD65F0000 | (tacc_target_asm_stmt_get_reg(stmt, "rn")));
+            state,
+            0xD65F0000 | (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5));
         break;
     case ASMOP_BFX:
         imm = tacc_target_asm_stmt_get_imm(tacc_asm_stmt_get_sub(stmt, "lsb"));

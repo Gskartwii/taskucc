@@ -60,3 +60,5 @@ sbfx x2, x2, #15, #7
 strb w2, [sp, #8]
 
 mul x1, x2, x3
+
+ret
