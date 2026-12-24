@@ -13,6 +13,7 @@ enum tacc_target_asm_op {
     ASMOP_BITWISE_SHREG,
     ASMOP_MEM_PAIR,
     ASMOP_MEM_LDST,
+    ASMOP_CSINC,
 };
 
 enum tacc_target_asm_reloc_spec {
@@ -438,6 +439,20 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (tacc_asm_stmt_get_i32(stmt, "op") << 30) |
                 (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
         break;
+    case ASMOP_CSINC:
+        tacc_target_asm_out32_le(
+            state,
+            (0xD4 << 21) | (1 << 10) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
+                (tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, "cond"),
+                                       "cond")
+                 << 12) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rm") << 16) |
+                (tacc_asm_stmt_get_i32(stmt, "S") << 29) |
+                (tacc_asm_stmt_get_i32(stmt, "op") << 30) |
+                (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
+        break;
     }
 }
 
@@ -461,6 +476,10 @@ void tacc_target_asm_match_action_free(
     tacc_asm_form(matcher, "@gpr32", "w" str " %dreg", n);   \
     tacc_asm_form(matcher, "@gpr32sp", "w" str " %dreg", n); \
     tacc_asm_form(matcher, "@qreg", "q" str " %dreg", n);
+
+#define MK_COND(n, str)                                      \
+    tacc_asm_form(matcher, "@cond", str " %dcond", n);       \
+    tacc_asm_form(matcher, "@invcond", str " %dcond", n ^ 1)
 
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     MK_SP_REGS(0, "0");
@@ -503,6 +522,25 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "@gprsp", "sp %dreg", 31);
     tacc_asm_form(matcher, "@gpr32", "wzr %dreg", 31);
     tacc_asm_form(matcher, "@gpr32sp", "wsp %dreg", 31);
+
+    MK_COND(0, "eq");
+    MK_COND(1, "ne");
+    MK_COND(2, "cs");
+    MK_COND(2, "hs");
+    MK_COND(3, "cc");
+    MK_COND(3, "lo");
+    MK_COND(4, "mi");
+    MK_COND(5, "pl");
+    MK_COND(6, "vs");
+    MK_COND(7, "vc");
+    MK_COND(8, "hi");
+    MK_COND(9, "ls");
+    MK_COND(10, "ge");
+    MK_COND(11, "lt");
+    MK_COND(12, "gt");
+    MK_COND(13, "le");
+    MK_COND(14, "al");
+    MK_COND(15, "nv");
 
     tacc_asm_form(matcher, "@lsl_opt", ", lsl %?imm", "@armimm");
     tacc_asm_form(matcher, "@lsl_opt", ", LSL %?imm", "@armimm");
@@ -762,4 +800,27 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32" /* rd */,
                   "@armimm",
                   "@lsl_opt");
+
+    tacc_asm_form(matcher,
+                  "cset",
+                  "%dkind %dsf %dop %dS %drn %drm %?rd, %?cond",
+                  ASMOP_CSINC,
+                  1,
+                  0,
+                  0,
+                  31,
+                  31,
+                  "@gpr",
+                  "@invcond");
+    tacc_asm_form(matcher,
+                  "cset",
+                  "%dkind %dsf %dop %dS %drn %drm %?rd, %?cond",
+                  ASMOP_CSINC,
+                  0,
+                  0,
+                  0,
+                  31,
+                  31,
+                  "@gpr32",
+                  "@invcond");
 }

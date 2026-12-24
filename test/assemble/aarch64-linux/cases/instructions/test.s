@@ -50,3 +50,5 @@ blr x2
 movz x2, 19, lsl #16
 
 cmp w2, w3
+cset w2, ne
+cset x2, ne
