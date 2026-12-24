@@ -797,6 +797,15 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   1,
                   "@gpr32",
                   "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldrb",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  0,
+                  0,
+                  1,
+                  "@gpr32",
+                  "@memrefi");
 
     tacc_asm_form(
         matcher, "adrp", "%dkind %?rd, %Eimm", ASMOP_ADRP, "@gpr" /* rd */);
