@@ -347,6 +347,7 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) | (imm << 10) |
                 (tacc_target_asm_stmt_get_sh(stmt) << 22) |
                 (tacc_asm_stmt_get_i32(stmt, "S") << 29) |
+                (tacc_asm_stmt_get_i32(stmt, "op") << 30) |
                 (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
         break;
     case ASMOP_BITWISE_SHREG:

@@ -3,12 +3,12 @@
 Disassembly of section .text:
 
 <x-0xa8>:
-	91007bff 	add	sp, sp, #0x1e
-	110077ff 	add	wsp, wsp, #0x1d
-	910073de 	add	x30, x30, #0x1c
-	91407bff 	add	sp, sp, #0x1e, lsl #12
-	114077ff 	add	wsp, wsp, #0x1d, lsl #12
-	914073de 	add	x30, x30, #0x1c, lsl #12
+	d1007bff 	sub	sp, sp, #0x1e
+	510077ff 	sub	wsp, wsp, #0x1d
+	d10073de 	sub	x30, x30, #0x1c
+	d1407bff 	sub	sp, sp, #0x1e, lsl #12
+	514077ff 	sub	wsp, wsp, #0x1d, lsl #12
+	d14073de 	sub	x30, x30, #0x1c, lsl #12
 	a9000be1 	stp	x1, x2, [sp]
 	a9008be1 	stp	x1, x2, [sp, #8]
 	a8808be1 	stp	x1, x2, [sp], #8
