@@ -56,3 +56,5 @@ Disassembly of section .text:
 	6b03005f 	cmp	w2, w3
 	1a9f07e2 	cset	w2, ne	// ne = any
 	9a9f07e2 	cset	x2, ne	// ne = any
+	6a03005f 	tst	w2, w3
+	eac33c5f 	tst	x2, x3, ror #15

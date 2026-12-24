@@ -546,13 +546,23 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "@lsl_opt", ", LSL %?imm", "@armimm");
     tacc_asm_form(matcher, "@lsl_opt", "%dimm", 0);
 
-    tacc_asm_form(matcher, "@sh_opt", ", lsl %?imm", 0, "@armimm");
-    tacc_asm_form(matcher, "@sh_opt", ", LSL %?imm", 0, "@armimm");
-    tacc_asm_form(matcher, "@sh_opt", ", lsr %?imm", 1, "@armimm");
-    tacc_asm_form(matcher, "@sh_opt", ", LSR %?imm", 1, "@armimm");
-    tacc_asm_form(matcher, "@sh_opt", ", asr %?imm", 2, "@armimm");
-    tacc_asm_form(matcher, "@sh_opt", ", ASR %?imm", 2, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", "%dshift , lsl %?imm", 0, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", "%dshift , LSL %?imm", 0, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", "%dshift , lsr %?imm", 1, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", "%dshift , LSR %?imm", 1, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", "%dshift , asr %?imm", 2, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", "%dshift , ASR %?imm", 2, "@armimm");
     tacc_asm_form(matcher, "@sh_opt", "%dshift %dimm", 0, 0);
+
+    tacc_asm_form(matcher, "@shror_opt", "%dshift , lsl %?imm", 0, "@armimm");
+    tacc_asm_form(matcher, "@shror_opt", "%dshift , LSL %?imm", 0, "@armimm");
+    tacc_asm_form(matcher, "@shror_opt", "%dshift , lsr %?imm", 1, "@armimm");
+    tacc_asm_form(matcher, "@shror_opt", "%dshift , LSR %?imm", 1, "@armimm");
+    tacc_asm_form(matcher, "@shror_opt", "%dshift , asr %?imm", 2, "@armimm");
+    tacc_asm_form(matcher, "@shror_opt", "%dshift , ASR %?imm", 2, "@armimm");
+    tacc_asm_form(matcher, "@shror_opt", "%dshift , ror %?imm", 3, "@armimm");
+    tacc_asm_form(matcher, "@shror_opt", "%dshift , ROR %?imm", 3, "@armimm");
+    tacc_asm_form(matcher, "@shror_opt", "%dshift %dimm", 0, 0);
 
     tacc_asm_form(matcher, "@lsl0", "%dshift %dimm", 0, 0);
 
@@ -823,4 +833,27 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   31,
                   "@gpr32",
                   "@invcond");
+
+    tacc_asm_form(matcher,
+                  "tst",
+                  "%dkind %dsf %dopc %dN %?rn, %?rm %drd %?shift",
+                  ASMOP_BITWISE_SHREG,
+                  1,      /* sf */
+                  3,      /* opc */
+                  0,      /* N */
+                  "@gpr", /* rn */
+                  "@gpr", /* rm */
+                  31,     /* rd */
+                  "@shror_opt");
+    tacc_asm_form(matcher,
+                  "tst",
+                  "%dkind %dsf %dopc %dN %?rn, %?rm %drd %?shift",
+                  ASMOP_BITWISE_SHREG,
+                  0,        /* sf */
+                  3,        /* opc */
+                  0,        /* N */
+                  "@gpr32", /* rn */
+                  "@gpr32", /* rm */
+                  31,       /* rd */
+                  "@shror_opt");
 }
