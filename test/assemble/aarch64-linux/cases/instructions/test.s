@@ -55,3 +55,5 @@ cset x2, ne
 
 tst w2, w3
 tst x2, x3, ror #15
+
+sbfx x2, x2, #15, #7

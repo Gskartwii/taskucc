@@ -16,6 +16,7 @@ enum tacc_target_asm_op {
     ASMOP_MEM_LDST,
     ASMOP_CSINC,
     ASMOP_RET,
+    ASMOP_SBFX,
 };
 
 enum tacc_target_asm_reloc_spec {
@@ -308,11 +309,26 @@ tacc_target_asm_maybe_reloc_lo12(struct tacc_asm_state *state,
     return 0;
 }
 
+static void tacc_target_asm_encode_sbfm(struct tacc_asm_statement *stmt,
+                                        struct tacc_asm_state *state,
+                                        uint32_t immr,
+                                        uint32_t imms) {
+    uint32_t sf;
+
+    sf = tacc_asm_stmt_get_i32(stmt, "sf");
+    tacc_target_asm_out32_le(
+        state,
+        (sf << 31) | (0x26 << 23) | (sf << 22) | (imms << 10) | (immr << 16) |
+            (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
+            tacc_target_asm_stmt_get_reg(stmt, "rd"));
+}
+
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
     uint32_t kind;
     uint32_t op;
     uint32_t imm;
+    uint32_t imm2;
     struct tacc_asm_statement *memref;
 
     kind = tacc_asm_stmt_get_i32(stmt, "kind");
@@ -467,6 +483,12 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     case ASMOP_RET:
         tacc_target_asm_out32_le(
             state, 0xD65F0000 | (tacc_target_asm_stmt_get_reg(stmt, "rn")));
+        break;
+    case ASMOP_SBFX:
+        imm = tacc_target_asm_stmt_get_imm(tacc_asm_stmt_get_sub(stmt, "lsb"));
+        imm2 =
+            tacc_target_asm_stmt_get_imm(tacc_asm_stmt_get_sub(stmt, "width"));
+        tacc_target_asm_encode_sbfm(stmt, state, imm, imm2 + imm - 1);
         break;
     }
 }
@@ -898,4 +920,14 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
 
     tacc_asm_form(matcher, "ret", "%dkind %?rn", ASMOP_RET, "@gpr");
     tacc_asm_form(matcher, "ret", "%dkind %drn", ASMOP_RET, 30);
+
+    tacc_asm_form(matcher,
+                  "sbfx",
+                  "%dkind %dsf %?rd, %?rn, %?lsb, %?width",
+                  ASMOP_SBFX,
+                  1,
+                  "@gpr",
+                  "@gpr",
+                  "@armimm",
+                  "@armimm");
 }
