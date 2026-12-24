@@ -572,6 +572,14 @@ void tacc_target_cg_finalize(struct tacc_cg_state *state) {
         tacc_cg_output(state, "\n\t stp q2, q3, [fp, #112]");
         tacc_cg_output(state, "\n\t stp q4, q5, [fp, #144]");
         tacc_cg_output(state, "\n\t stp q6, q7, [fp, #176]");
+
+        /*
+         * Store entry sp to known location. Code outside the prelude doesn't
+         * know the offset from fp (or from sp) to entry sp, so we really must
+         * store it.
+         */
+        tacc_cg_output(state, "\n\t add x9, fp, #%d", stack_alloc_size);
+        tacc_cg_output(state, "\n\t str x9, [fp, #208]");
     }
 
     for (i = 0; i < tacc_callitf_part_list_len(state->interface->param_parts);
@@ -1682,7 +1690,7 @@ void tacc_target_cg_va_start(struct tacc_cg_state *state) {
     /* stack */
     /* first, load entry sp */
     tacc_cg_output(
-        state, "\n\t ldr %s, [fp]", tacc_target_register_as_64(tmp_reg));
+        state, "\n\t ldr %s, [fp, #208]", tacc_target_register_as_64(tmp_reg));
     /* then, add offset from sp to aligned end of stack params */
     tacc_cg_output(
         state,

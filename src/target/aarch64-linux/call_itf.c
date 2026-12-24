@@ -178,7 +178,7 @@ static struct tacc_callitf *tacc_target_callitf_begin(
     ret = tacc_callitf_new();
     ret->frame_grows_upward = 1;
     if (ty->is_vararg) {
-        ret->frame_offset = 208;
+        ret->frame_offset = 224;
     } else {
         ret->frame_offset = 16;
     }
