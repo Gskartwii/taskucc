@@ -62,3 +62,5 @@ strb w2, [sp, #8]
 mul x1, x2, x3
 
 ret
+
+sdiv x1, x2, x3
