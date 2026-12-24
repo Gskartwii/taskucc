@@ -15,6 +15,7 @@ enum tacc_target_asm_op {
     ASMOP_MEM_PAIR,
     ASMOP_MEM_LDST,
     ASMOP_CSINC,
+    ASMOP_RET,
 };
 
 enum tacc_target_asm_reloc_spec {
@@ -463,6 +464,10 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_out32_le(
             state, (0x54 << 24) | tacc_asm_stmt_get_i32(stmt, "cond"));
         break;
+    case ASMOP_RET:
+        tacc_target_asm_out32_le(
+            state, 0xD65F0000 | (tacc_target_asm_stmt_get_reg(stmt, "rn")));
+        break;
     }
 }
 
@@ -692,6 +697,28 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32",
                   "@memrefi");
     tacc_asm_form(matcher,
+                  "ldp",
+                  "%dkind %dopc %dL %dVR %dimmshift %?rt, %?rt2, %?mem",
+                  ASMOP_MEM_PAIR,
+                  2,
+                  1,
+                  0,
+                  3,
+                  "@gpr",
+                  "@gpr",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "stp",
+                  "%dkind %dopc %dL %dVR %dimmshift %?rt, %?rt2, %?mem",
+                  ASMOP_MEM_PAIR,
+                  0,
+                  1,
+                  0,
+                  2,
+                  "@gpr32",
+                  "@gpr32",
+                  "@memrefi");
+    tacc_asm_form(matcher,
                   "stp",
                   "%dkind %dopc %dL %dVR %dimmshift %?rt, %?rt2, %?mem",
                   ASMOP_MEM_PAIR,
@@ -868,4 +895,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32", /* rm */
                   31,       /* rd */
                   "@shror_opt");
+
+    tacc_asm_form(matcher, "ret", "%dkind %?rn", ASMOP_RET, "@gpr");
+    tacc_asm_form(matcher, "ret", "%dkind %drn", ASMOP_RET, 30);
 }
