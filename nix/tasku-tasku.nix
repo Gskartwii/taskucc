@@ -26,10 +26,7 @@
       '';
       env = {
         TASKU = lib.getExe compiler;
-        STAGE_AS =
-          if stdenv.hostPlatform.system == "x86_64-linux" || stdenv.hostPlatform.system == "i686-linux" || stdenv.hostPlatform.system == "riscv64-linux"
-          then lib.getExe compiler
-          else "${stdenv.cc.targetPrefix}gcc";
+        STAGE_AS = lib.getExe compiler;
       };
       dontStrip = true;
       meta.mainProgram = "tasku-tasku";
