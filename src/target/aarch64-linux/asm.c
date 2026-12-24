@@ -113,6 +113,11 @@ static uint32_t tacc_target_asm_stmt_get_imm(struct tacc_asm_statement *stmt,
     uint32_t mask;
     uint32_t low;
 
+    if (tacc_asm_stmt_is_sub(stmt, "imm")) {
+        return tacc_target_asm_stmt_get_imm(
+            tacc_asm_stmt_get_sub(stmt, "imm"), width, shift, is_signed);
+    }
+
     if (tacc_asm_stmt_is_symbol(stmt, "imm")) {
         sym = tacc_asm_stmt_get_symbol(stmt, "imm");
         tacc_assert(
@@ -145,7 +150,8 @@ static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
     uint32_t imm;
 
     sub = tacc_asm_stmt_get_sub(stmt, "sh");
-    if (!tacc_asm_stmt_is_symbol(sub, "imm")) {
+    if (!tacc_asm_stmt_is_sub(sub, "imm")) {
+        /* shift given as i32; from this we know it to be hardcode 0 */
         return 0;
     }
     imm = tacc_target_asm_stmt_get_imm(sub, 4, 0, 0);
@@ -163,7 +169,7 @@ static void tacc_target_asm_movimm(struct tacc_asm_state *state,
     struct tacc_asm_symbol *imm;
 
     rd = tacc_target_asm_stmt_get_reg(stmt, "rd");
-    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+    imm = tacc_asm_stmt_get_symbol(tacc_asm_stmt_get_sub(stmt, "imm"), "imm");
     sf = tacc_asm_stmt_get_i32(stmt, "sf") << 31;
     tacc_assert(
         ASSERT_DIAG, imm->name == NULL, "cannot use symbol with mov rd, #imm");
@@ -356,66 +362,79 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "@gpr32", "wzr %dreg", 31);
     tacc_asm_form(matcher, "@gpr32sp", "wsp %dreg", 31);
 
-    tacc_asm_form(matcher, "@lsl12", ", lsl # %Eimm");
-    tacc_asm_form(matcher, "@lsl12", ", LSL # %Eimm");
+    tacc_asm_form(matcher, "@lsl12", ", lsl %?imm", "@armimm");
+    tacc_asm_form(matcher, "@lsl12", ", LSL %?imm", "@armimm");
     tacc_asm_form(matcher, "@lsl12", "%dimm", 0);
 
     tacc_asm_form(matcher, "@lsl0", "%dshift %dimm", 0, 0);
 
+    tacc_asm_form(matcher, "@armimm", "#%Eimm");
+    tacc_asm_form(matcher, "@armimm", "%Eimm");
+
     tacc_asm_form(matcher,
                   "@memrefi",
-                  "%dkind [%?rn, #%Eimm]!",
+                  "%dkind [%?rn, %?imm]!",
                   MEMREF_PREINDEX,
-                  "@gprsp");
+                  "@gprsp",
+                  "@armimm");
     tacc_asm_form(matcher,
                   "@memrefi",
-                  "%dkind [%?rn], #%Eimm",
+                  "%dkind [%?rn], %?imm",
                   MEMREF_POSTINDEX,
-                  "@gprsp");
+                  "@gprsp",
+                  "@armimm");
     tacc_asm_form(
         matcher, "@memrefi", "%dkind [%?rn %dimm]", MEMREF_PLAIN, "@gprsp", 0);
-    tacc_asm_form(
-        matcher, "@memrefi", "%dkind [%?rn, #%Eimm]", MEMREF_PLAIN, "@gprsp");
+    tacc_asm_form(matcher,
+                  "@memrefi",
+                  "%dkind [%?rn, %?imm]",
+                  MEMREF_PLAIN,
+                  "@gprsp",
+                  "@armimm");
 
     tacc_asm_form(matcher,
                   "add",
-                  "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
+                  "%dkind %dsf %dS %dop %?rd, %?rn, %?imm %?sh",
                   ASMOP_ADDSUBIMM,
                   1,
                   0,
                   0,
                   "@gprsp",
                   "@gprsp",
+                  "@armimm",
                   "@lsl12");
     tacc_asm_form(matcher,
                   "add",
-                  "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
+                  "%dkind %dsf %dS %dop %?rd, %?rn, %?imm %?sh",
                   ASMOP_ADDSUBIMM,
                   0,
                   0,
                   0,
                   "@gpr32sp",
                   "@gpr32sp",
+                  "@armimm",
                   "@lsl12");
     tacc_asm_form(matcher,
                   "sub",
-                  "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
+                  "%dkind %dsf %dS %dop %?rd, %?rn, %?imm %?sh",
                   ASMOP_ADDSUBIMM,
                   1,
                   0,
                   1,
                   "@gprsp",
                   "@gprsp",
+                  "@armimm",
                   "@lsl12");
     tacc_asm_form(matcher,
                   "sub",
-                  "%dkind %dsf %dS %dop %?rd, %?rn, #%Eimm %?sh",
+                  "%dkind %dsf %dS %dop %?rd, %?rn, %?imm %?sh",
                   ASMOP_ADDSUBIMM,
                   0,
                   0,
                   1,
                   "@gpr32sp",
                   "@gpr32sp",
+                  "@armimm",
                   "@lsl12");
     tacc_asm_form(matcher,
                   "stp",
@@ -488,18 +507,6 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32",
                   "@memrefi");
 
-    tacc_asm_form(matcher,
-                  "mov",
-                  "%dkind %dsf %?rd, #%Eimm",
-                  ASMOP_MOVIMM,
-                  1,
-                  "@gpr" /* rd */);
-    tacc_asm_form(matcher,
-                  "mov",
-                  "%dkind %dsf %?rd, #%Eimm",
-                  ASMOP_MOVIMM,
-                  0,
-                  "@gpr32" /* rd */);
     tacc_asm_form(
         matcher, "adrp", "%dkind %?rd, %Eimm", ASMOP_ADRP, "@gpr" /* rd */);
     tacc_asm_form(matcher,
@@ -546,4 +553,18 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32sp",
                   0,
                   "@lsl0");
+    tacc_asm_form(matcher,
+                  "mov",
+                  "%dkind %dsf %?rd, %?imm",
+                  ASMOP_MOVIMM,
+                  1,
+                  "@gpr" /* rd */,
+                  "@armimm");
+    tacc_asm_form(matcher,
+                  "mov",
+                  "%dkind %dsf %?rd, %?imm",
+                  ASMOP_MOVIMM,
+                  0,
+                  "@gpr32" /* rd */,
+                  "@armimm");
 }
