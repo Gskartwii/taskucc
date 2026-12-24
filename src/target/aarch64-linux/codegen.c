@@ -1772,13 +1772,14 @@ void tacc_target_cg_va_arg(struct tacc_cg_state *state,
     tmp_reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE & ~va_reg);
     tacc_cg_pop(state);
 
+    /* load gr_offs */
     tacc_cg_output(state,
                    "\n\t ldr %s, [%s, #24]",
                    tacc_target_register_as_32(tmp_reg),
                    tacc_target_register_as_64(va_reg));
     tacc_cg_output(
         state, "\n\t cmp %s, #0", tacc_target_register_as_32(tmp_reg));
-    tacc_cg_output(state, "\n\t b.hs 1f");
+    tacc_cg_output(state, "\n\t b.ge 1f");
     tacc_cg_output(state,
                    "\n\t add %s, %s, #8",
                    tacc_target_register_as_32(tmp_reg),
@@ -1787,10 +1788,19 @@ void tacc_target_cg_va_arg(struct tacc_cg_state *state,
                    "\n\t str %s, [%s, #24]",
                    tacc_target_register_as_32(tmp_reg),
                    tacc_target_register_as_64(va_reg));
+    /* load gr_top */
     tacc_cg_output(state,
                    "\n\t ldr %s, [%s, #8]",
                    tacc_target_register_as_64(va_reg),
                    tacc_target_register_as_64(va_reg));
+    /*
+     * compute gr_top + gr_offs. could technically have used ldrsw, but this is
+     * easier.
+     */
+    tacc_cg_output(state,
+                   "\n\t sbfx %s, %s, #0, #32",
+                   tacc_target_register_as_64(tmp_reg),
+                   tacc_target_register_as_64(tmp_reg));
     tacc_cg_output(state,
                    "\n\t add %s, %s, %s",
                    tacc_target_register_as_64(va_reg),
