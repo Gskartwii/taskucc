@@ -60,3 +60,4 @@ Disassembly of section .text:
 	eac33c5f 	tst	x2, x3, ror #15
 	934f5442 	sbfx	x2, x2, #15, #7
 	390023e2 	strb	w2, [sp, #8]
+	9b037c41 	mul	x1, x2, x3
