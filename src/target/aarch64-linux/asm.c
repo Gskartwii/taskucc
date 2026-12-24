@@ -7,6 +7,7 @@ enum tacc_target_asm_op {
     ASMOP_B,
     ASMOP_BLR,
     ASMOP_MOVIMM,
+    ASMOP_MOV16,
     ASMOP_ADDSUBIMM,
     ASMOP_BITWISE_SHREG,
     ASMOP_MEM_PAIR,
@@ -189,12 +190,41 @@ static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
 
     sub = tacc_asm_stmt_get_sub(stmt, "sh");
     if (!tacc_asm_stmt_is_sub(sub, "imm")) {
-        /* shift given as i32; from this we know it to be hardcode 0 */
+        /* shift given as i32; from this we know it to be hardcoded 0 */
         return 0;
     }
     imm = tacc_target_asm_stmt_get_imm(sub);
-    tacc_assert(ASSERT_DIAG, imm == 12, "invalid lsl immediate: %u", imm);
-    return 1;
+    tacc_assert(
+        ASSERT_DIAG, imm == 0 || imm == 12, "invalid lsl immediate: %u", imm);
+    return imm == 12;
+}
+
+static uint32_t tacc_target_asm_stmt_get_hw(struct tacc_asm_statement *stmt,
+                                            uint32_t sf) {
+    struct tacc_asm_statement *sub;
+    uint32_t imm;
+
+    sub = tacc_asm_stmt_get_sub(stmt, "hw");
+    if (!tacc_asm_stmt_is_sub(sub, "imm")) {
+        /* shift given as i32; from this we know it to be hardcoded 0 */
+        return 0;
+    }
+    imm = tacc_target_asm_stmt_get_imm(sub);
+    switch (imm) {
+    case 0:
+        return 0;
+    case 16:
+        return 1;
+    case 32:
+        tacc_assert(ASSERT_DIAG, sf != 0, "lsl shift too large");
+        return 2;
+    case 48:
+        tacc_assert(ASSERT_DIAG, sf != 0, "lsl shift too large");
+        return 3;
+    default:
+        tacc_assert(ASSERT_DIAG, 0, "invalid shift for hw field");
+        return 0;
+    }
 }
 
 static void tacc_target_asm_movimm(struct tacc_asm_state *state,
@@ -380,6 +410,16 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
             282 /* R_AARCH64_JUMP26 */);
         tacc_target_asm_out32_le(state, 5 << 26);
         break;
+    case ASMOP_MOV16:
+        imm = tacc_target_asm_stmt_get_imm(stmt);
+        imm = tacc_target_asm_check_imm_bounds(imm, 16, 0, 0);
+        op = tacc_asm_stmt_get_i32(stmt, "sf");
+        tacc_target_asm_out32_le(
+            state,
+            (op << 31) | (tacc_asm_stmt_get_i32(stmt, "opc") << 29) |
+                (0x25 << 23) | (tacc_target_asm_stmt_get_hw(stmt, op) << 21) |
+                tacc_target_asm_stmt_get_reg(stmt, "rd") | (imm << 5));
+        break;
     }
 }
 
@@ -446,9 +486,9 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "@gpr32", "wzr %dreg", 31);
     tacc_asm_form(matcher, "@gpr32sp", "wsp %dreg", 31);
 
-    tacc_asm_form(matcher, "@lsl12", ", lsl %?imm", "@armimm");
-    tacc_asm_form(matcher, "@lsl12", ", LSL %?imm", "@armimm");
-    tacc_asm_form(matcher, "@lsl12", "%dimm", 0);
+    tacc_asm_form(matcher, "@lsl_opt", ", lsl %?imm", "@armimm");
+    tacc_asm_form(matcher, "@lsl_opt", ", LSL %?imm", "@armimm");
+    tacc_asm_form(matcher, "@lsl_opt", "%dimm", 0);
 
     tacc_asm_form(matcher, "@lsl0", "%dshift %dimm", 0, 0);
 
@@ -486,7 +526,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gprsp",
                   "@gprsp",
                   "@armimm",
-                  "@lsl12");
+                  "@lsl_opt");
     tacc_asm_form(matcher,
                   "add",
                   "%dkind %dsf %dS %dop %?rd, %?rn, %?imm %?sh",
@@ -497,7 +537,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32sp",
                   "@gpr32sp",
                   "@armimm",
-                  "@lsl12");
+                  "@lsl_opt");
     tacc_asm_form(matcher,
                   "sub",
                   "%dkind %dsf %dS %dop %?rd, %?rn, %?imm %?sh",
@@ -508,7 +548,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gprsp",
                   "@gprsp",
                   "@armimm",
-                  "@lsl12");
+                  "@lsl_opt");
     tacc_asm_form(matcher,
                   "sub",
                   "%dkind %dsf %dS %dop %?rd, %?rn, %?imm %?sh",
@@ -519,7 +559,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32sp",
                   "@gpr32sp",
                   "@armimm",
-                  "@lsl12");
+                  "@lsl_opt");
     tacc_asm_form(matcher,
                   "stp",
                   "%dkind %dopc %dL %dVR %dimmshift %?rt, %?rt2, %?mem",
@@ -654,4 +694,23 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
 
     tacc_asm_form(matcher, "blr", "%dkind %?rn", ASMOP_BLR, "@gpr");
     tacc_asm_form(matcher, "b", "%dkind %?imm", ASMOP_B, "@armimm");
+
+    tacc_asm_form(matcher,
+                  "movz",
+                  "%dkind %dsf %dopc %?rd, %?imm %?hw",
+                  ASMOP_MOV16,
+                  1,
+                  2,
+                  "@gpr" /* rd */,
+                  "@armimm",
+                  "@lsl_opt");
+    tacc_asm_form(matcher,
+                  "movz",
+                  "%dkind %dsf %dopc %?rd, %?imm %?hw",
+                  ASMOP_MOV16,
+                  0,
+                  2,
+                  "@gpr32" /* rd */,
+                  "@armimm",
+                  "@lsl_opt");
 }
