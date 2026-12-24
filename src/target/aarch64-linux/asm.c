@@ -9,6 +9,7 @@ enum tacc_target_asm_op {
     ASMOP_MOVIMM,
     ASMOP_MOV16,
     ASMOP_ADDSUBIMM,
+    ASMOP_ADDSUB_SHREG,
     ASMOP_BITWISE_SHREG,
     ASMOP_MEM_PAIR,
     ASMOP_MEM_LDST,
@@ -420,6 +421,23 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (0x25 << 23) | (tacc_target_asm_stmt_get_hw(stmt, op) << 21) |
                 tacc_target_asm_stmt_get_reg(stmt, "rd") | (imm << 5));
         break;
+    case ASMOP_ADDSUB_SHREG:
+        imm =
+            tacc_target_asm_stmt_get_imm(tacc_asm_stmt_get_sub(stmt, "shift"));
+        imm = tacc_target_asm_check_imm_bounds(
+            imm, 5 + tacc_asm_stmt_get_i32(stmt, "sf"), 0, 0);
+        tacc_target_asm_out32_le(
+            state,
+            (0xB << 24) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) | (imm << 10) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rm") << 16) |
+                (tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, "shift"),
+                                       "shift")
+                 << 22) |
+                (tacc_asm_stmt_get_i32(stmt, "S") << 29) |
+                (tacc_asm_stmt_get_i32(stmt, "op") << 30) |
+                (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
+        break;
     }
 }
 
@@ -490,6 +508,14 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "@lsl_opt", ", LSL %?imm", "@armimm");
     tacc_asm_form(matcher, "@lsl_opt", "%dimm", 0);
 
+    tacc_asm_form(matcher, "@sh_opt", ", lsl %?imm", 0, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", ", LSL %?imm", 0, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", ", lsr %?imm", 1, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", ", LSR %?imm", 1, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", ", asr %?imm", 2, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", ", ASR %?imm", 2, "@armimm");
+    tacc_asm_form(matcher, "@sh_opt", "%dshift %dimm", 0, 0);
+
     tacc_asm_form(matcher, "@lsl0", "%dshift %dimm", 0, 0);
 
     tacc_asm_form(matcher, "@armimm", "#%Eimm");
@@ -515,6 +541,29 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   MEMREF_PLAIN,
                   "@gprsp",
                   "@armimm");
+
+    tacc_asm_form(matcher,
+                  "cmp",
+                  "%dkind %dsf %dS %dop %drd %?rn, %?rm %?shift",
+                  ASMOP_ADDSUB_SHREG,
+                  1,
+                  1,
+                  1,
+                  31,
+                  "@gpr",
+                  "@gpr",
+                  "@sh_opt");
+    tacc_asm_form(matcher,
+                  "cmp",
+                  "%dkind %dsf %dS %dop %drd %?rn, %?rm %?shift",
+                  ASMOP_ADDSUB_SHREG,
+                  0,
+                  1,
+                  1,
+                  31,
+                  "@gpr32",
+                  "@gpr32",
+                  "@sh_opt");
 
     tacc_asm_form(matcher,
                   "add",

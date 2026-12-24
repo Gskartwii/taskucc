@@ -48,3 +48,5 @@ add x2, x2, :lo12:x
 blr x2
 
 movz x2, 19, lsl #16
+
+cmp w2, w3
