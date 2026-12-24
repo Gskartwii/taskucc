@@ -2,7 +2,7 @@
 
 Disassembly of section .text:
 
-<.text>:
+<x-0xa8>:
 	91007bff 	add	sp, sp, #0x1e
 	110077ff 	add	wsp, wsp, #0x1d
 	910073de 	add	x30, x30, #0x1c
@@ -45,3 +45,9 @@ Disassembly of section .text:
 	f2dfffe0 	movk	x0, #0xffff, lsl #32
 	f2bfffe0 	movk	x0, #0xffff, lsl #16
 	f29fffe0 	movk	x0, #0xffff
+
+<x>:
+	90000002 	adrp	x2, <x>
+			R_AARCH64_ADR_PREL_PG_HI21	x
+	91000042 	add	x2, x2, #0x0
+			R_AARCH64_ADD_ABS_LO12_NC	x

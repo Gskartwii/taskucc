@@ -11,6 +11,10 @@ enum tacc_target_asm_op {
     ASMOP_MEM_LDST,
 };
 
+enum tacc_target_asm_reloc_spec {
+    RELOCSPEC_LO12 = 1,
+};
+
 enum tacc_target_asm_memref_kind {
     MEMREF_PLAIN,
     MEMREF_POSTINDEX,
@@ -30,8 +34,35 @@ struct tacc_asm_target *tacc_asm_target_new(void) {
 
 struct tacc_asm_symbol *
 tacc_target_asm_parse_expr(struct tacc_file_iter *iter) {
-    TACC_UNUSED(iter);
-    return NULL;
+    char *saved_src;
+    enum tacc_target_asm_reloc_spec reloc;
+    struct tacc_asm_symbol *sym;
+
+    saved_src = iter->src;
+    tacc_file_iter_eat_ws_no_newlines(iter);
+    if (!tacc_file_iter_accept_ch(iter, ':')) {
+        return NULL;
+    }
+    tacc_file_iter_eat_ws_no_newlines(iter);
+    if (tacc_file_iter_accept_tok(iter, "lo12")) {
+        reloc = RELOCSPEC_LO12;
+    } else {
+        iter->src = saved_src;
+        return NULL;
+    }
+    tacc_file_iter_eat_ws_no_newlines(iter);
+    if (!tacc_file_iter_accept_ch(iter, ':')) {
+        iter->src = saved_src;
+        return NULL;
+    }
+    sym = tacc_asm_match_expr(iter);
+    if (sym == NULL) {
+        iter->src = saved_src;
+        return NULL;
+    }
+    sym->relocation_spec = reloc;
+
+    return sym;
 }
 
 static void tacc_target_asm_out32_le(struct tacc_asm_state *state,
@@ -105,17 +136,12 @@ static uint32_t tacc_target_asm_stmt_get_reg(struct tacc_asm_statement *stmt,
     return tacc_asm_stmt_get_i32(stmt, name);
 }
 
-static uint32_t tacc_target_asm_stmt_get_imm(struct tacc_asm_statement *stmt,
-                                             uint32_t width,
-                                             uint32_t shift,
-                                             tacc_bool is_signed) {
+static uint32_t tacc_target_asm_stmt_get_imm(struct tacc_asm_statement *stmt) {
     struct tacc_asm_symbol *sym;
-    uint32_t mask;
     uint32_t low;
 
     if (tacc_asm_stmt_is_sub(stmt, "imm")) {
-        return tacc_target_asm_stmt_get_imm(
-            tacc_asm_stmt_get_sub(stmt, "imm"), width, shift, is_signed);
+        return tacc_target_asm_stmt_get_imm(tacc_asm_stmt_get_sub(stmt, "imm"));
     }
 
     if (tacc_asm_stmt_is_symbol(stmt, "imm")) {
@@ -129,20 +155,30 @@ static uint32_t tacc_target_asm_stmt_get_imm(struct tacc_asm_statement *stmt,
     } else {
         low = tacc_asm_stmt_get_i32(stmt, "imm");
     }
+
+    return low;
+}
+
+static uint32_t tacc_target_asm_check_imm_bounds(uint32_t imm,
+                                                 uint32_t width,
+                                                 uint32_t shift,
+                                                 tacc_bool is_signed) {
+    uint32_t mask;
+
     tacc_assert(ASSERT_DIAG,
-                (low & (((uint32_t) 1 << shift) - 1)) == 0,
+                (imm & (((uint32_t) 1 << shift) - 1)) == 0,
                 "low bits of immediate set");
 
     mask = (((uint32_t) 1) << (shift + width)) - 1;
     if (is_signed) {
         tacc_assert(ASSERT_DIAG,
-                    (low & ~mask) == 0 || (low & ~mask) == ~mask,
+                    (imm & ~mask) == 0 || (imm & ~mask) == ~mask,
                     "immediate out of bounds");
     } else {
-        tacc_assert(ASSERT_DIAG, low <= mask, "immediate out of bounds");
+        tacc_assert(ASSERT_DIAG, imm <= mask, "immediate out of bounds");
     }
 
-    return (low >> shift) & mask;
+    return (imm >> shift) & mask;
 }
 
 static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
@@ -154,7 +190,7 @@ static uint32_t tacc_target_asm_stmt_get_sh(struct tacc_asm_statement *stmt) {
         /* shift given as i32; from this we know it to be hardcode 0 */
         return 0;
     }
-    imm = tacc_target_asm_stmt_get_imm(sub, 4, 0, 0);
+    imm = tacc_target_asm_stmt_get_imm(sub);
     tacc_assert(ASSERT_DIAG, imm == 12, "invalid lsl immediate: %u", imm);
     return 1;
 }
@@ -209,35 +245,63 @@ static void tacc_target_asm_movimm(struct tacc_asm_state *state,
     }
 }
 
+static uint32_t
+tacc_target_asm_maybe_reloc_lo12(struct tacc_asm_state *state,
+                                 struct tacc_asm_statement *stmt,
+                                 uint32_t reloc) {
+    struct tacc_asm_symbol *imm;
+
+    if (tacc_asm_stmt_is_sub(stmt, "imm")) {
+        return tacc_target_asm_maybe_reloc_lo12(
+            state, tacc_asm_stmt_get_sub(stmt, "imm"), reloc);
+    }
+    if (!tacc_asm_stmt_is_symbol(stmt, "imm")) {
+        return tacc_asm_stmt_get_i32(stmt, "imm");
+    }
+    imm = tacc_asm_stmt_get_symbol(stmt, "imm");
+    if (imm->name == NULL) {
+        tacc_assert(ASSERT_DIAG,
+                    tacc_u64_is_sexted_32(imm->offset),
+                    "immediate out of range");
+        return imm->offset->low;
+    }
+    tacc_assert(ASSERT_DIAG,
+                imm->relocation_spec == RELOCSPEC_LO12,
+                "need lo12 relocation specifier");
+    tacc_asm_emit_reloc_a(state, imm, 0, reloc);
+    return 0;
+}
+
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
     uint32_t kind;
     uint32_t op;
+    uint32_t imm;
     struct tacc_asm_statement *memref;
 
     kind = tacc_asm_stmt_get_i32(stmt, "kind");
     switch ((enum tacc_target_asm_op) kind) {
     case ASMOP_ADDSUBIMM:
+        imm = tacc_target_asm_maybe_reloc_lo12(
+            state, stmt, 277 /* R_AARCH64_ADD_ABS_LO12_NC */);
+        imm = tacc_target_asm_check_imm_bounds(imm, 12, 0, 0);
         tacc_target_asm_out32_le(
             state,
             (0x22 << 23) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
-                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
-                (tacc_target_asm_stmt_get_imm(stmt, 12, 0, 0) << 10) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) | (imm << 10) |
                 (tacc_target_asm_stmt_get_sh(stmt) << 22) |
                 (tacc_asm_stmt_get_i32(stmt, "S") << 29) |
                 (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
         break;
     case ASMOP_BITWISE_SHREG:
+        imm =
+            tacc_target_asm_stmt_get_imm(tacc_asm_stmt_get_sub(stmt, "shift"));
+        imm = tacc_target_asm_check_imm_bounds(
+            imm, 5 + tacc_asm_stmt_get_i32(stmt, "sf"), 0, 0);
         tacc_target_asm_out32_le(
             state,
             (0xA << 24) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
-                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
-                (tacc_target_asm_stmt_get_imm(
-                     tacc_asm_stmt_get_sub(stmt, "shift"),
-                     5 + tacc_asm_stmt_get_i32(stmt, "sf"),
-                     0,
-                     0)
-                 << 10) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) | (imm << 10) |
                 (tacc_target_asm_stmt_get_reg(stmt, "rm") << 16) |
                 (tacc_asm_stmt_get_i32(stmt, "N") << 21) |
                 (tacc_asm_stmt_get_i32(tacc_asm_stmt_get_sub(stmt, "shift"),
@@ -255,29 +319,30 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         } else {
             op = 3;
         }
+        imm = tacc_target_asm_stmt_get_imm(memref);
+        imm = tacc_target_asm_check_imm_bounds(
+            imm, 7, tacc_asm_stmt_get_i32(stmt, "immshift"), 1);
         tacc_target_asm_out32_le(
             state,
             (5 << 27) | (tacc_target_asm_stmt_get_reg(stmt, "rt")) |
                 (tacc_target_asm_stmt_get_reg(memref, "rn") << 5) |
                 (tacc_target_asm_stmt_get_reg(stmt, "rt2") << 10) |
-                (tacc_target_asm_stmt_get_imm(
-                     memref, 7, tacc_asm_stmt_get_i32(stmt, "immshift"), 1)
-                 << 15) |
-                (tacc_asm_stmt_get_i32(stmt, "L") << 22) | (op << 23) |
-                (tacc_asm_stmt_get_i32(stmt, "VR") << 26) |
+                (imm << 15) | (tacc_asm_stmt_get_i32(stmt, "L") << 22) |
+                (op << 23) | (tacc_asm_stmt_get_i32(stmt, "VR") << 26) |
                 (tacc_asm_stmt_get_i32(stmt, "opc") << 30));
         break;
     case ASMOP_MEM_LDST:
         memref = tacc_asm_stmt_get_sub(stmt, "mem");
+        imm = tacc_target_asm_stmt_get_imm(memref);
         if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_PLAIN) {
             op = (1 << 24) |
-                 (tacc_target_asm_stmt_get_imm(
-                      memref, 12, tacc_asm_stmt_get_i32(stmt, "size"), 0)
+                 (tacc_target_asm_check_imm_bounds(
+                      imm, 12, tacc_asm_stmt_get_i32(stmt, "size"), 0)
                   << 10);
         } else if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_POSTINDEX) {
-            op = (1 << 10) | tacc_target_asm_stmt_get_imm(memref, 9, 0, 1);
+            op = (1 << 10) | tacc_target_asm_check_imm_bounds(imm, 9, 0, 1);
         } else {
-            op = (3 << 10) | tacc_target_asm_stmt_get_imm(memref, 9, 0, 1);
+            op = (3 << 10) | tacc_target_asm_check_imm_bounds(imm, 9, 0, 1);
         }
         tacc_target_asm_out32_le(
             state,
@@ -295,6 +360,10 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                               tacc_asm_stmt_get_symbol(stmt, "imm"),
                               0,
                               275 /* R_AARCH64_ADR_PREL_PG_HI21 */);
+        tacc_target_asm_out32_le(
+            state,
+            (4 << 26) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
+                (((uint32_t) 1) << 31));
         break;
     }
 }

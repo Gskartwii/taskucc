@@ -39,3 +39,8 @@ mov x0, #0x800000000
 mov x0, #0x7FFFFFFFF
 mov x0, #0x8000000000000000
 mov x0, #0x7FFFFFFFFFFFFFFF
+
+x:
+
+adrp x2, x
+add x2, x2, :lo12:x
