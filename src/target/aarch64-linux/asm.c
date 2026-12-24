@@ -17,7 +17,7 @@ enum tacc_target_asm_op {
     ASMOP_CSINC,
     ASMOP_RET,
     ASMOP_BFX,
-    ASMOP_MADD,
+    ASMOP_MADDSUB,
     ASMOP_SHREG_V,
     ASMOP_DIV,
 };
@@ -495,12 +495,13 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
             tacc_target_asm_stmt_get_imm(tacc_asm_stmt_get_sub(stmt, "width"));
         tacc_target_asm_encode_bfm(stmt, state, imm, imm2 + imm - 1);
         break;
-    case ASMOP_MADD:
+    case ASMOP_MADDSUB:
         tacc_target_asm_out32_le(
             state,
             (0x1B << 24) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
                 (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
                 (tacc_target_asm_stmt_get_reg(stmt, "ra") << 10) |
+                (tacc_asm_stmt_get_i32(stmt, "o0") << 15) |
                 (tacc_target_asm_stmt_get_reg(stmt, "rm") << 16) |
                 (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
         break;
@@ -1132,19 +1133,41 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
 
     tacc_asm_form(matcher,
                   "mul",
-                  "%dkind %dsf %dra %?rd, %?rn, %?rm",
-                  ASMOP_MADD,
+                  "%dkind %dsf %dra %do0 %?rd, %?rn, %?rm",
+                  ASMOP_MADDSUB,
                   1,
                   31,
+                  0,
                   "@gpr",
                   "@gpr",
                   "@gpr");
     tacc_asm_form(matcher,
                   "mul",
-                  "%dkind %dsf %dra %?rd, %?rn, %?rm",
-                  ASMOP_MADD,
+                  "%dkind %dsf %dra %do0 %?rd, %?rn, %?rm",
+                  ASMOP_MADDSUB,
                   0,
                   31,
+                  0,
+                  "@gpr32",
+                  "@gpr32",
+                  "@gpr32");
+    tacc_asm_form(matcher,
+                  "msub",
+                  "%dkind %dsf %do0 %?rd, %?rn, %?rm, %?ra",
+                  ASMOP_MADDSUB,
+                  1,
+                  1,
+                  "@gpr",
+                  "@gpr",
+                  "@gpr",
+                  "@gpr");
+    tacc_asm_form(matcher,
+                  "msub",
+                  "%dkind %dsf %do0 %?rd, %?rn, %?rm, %?ra",
+                  ASMOP_MADDSUB,
+                  0,
+                  1,
+                  "@gpr32",
                   "@gpr32",
                   "@gpr32",
                   "@gpr32");

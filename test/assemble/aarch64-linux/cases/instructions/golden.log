@@ -63,3 +63,4 @@ Disassembly of section .text:
 	9b037c41 	mul	x1, x2, x3
 	d65f03c0 	ret
 	9ac30c41 	sdiv	x1, x2, x3
+	9b039041 	msub	x1, x2, x3, x4
