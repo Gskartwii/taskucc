@@ -5,6 +5,7 @@
 enum tacc_target_asm_op {
     ASMOP_ADRP,
     ASMOP_B,
+    ASMOP_BCC,
     ASMOP_BLR,
     ASMOP_MOVIMM,
     ASMOP_MOV16,
@@ -453,6 +454,15 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (tacc_asm_stmt_get_i32(stmt, "op") << 30) |
                 (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
         break;
+    case ASMOP_BCC:
+        tacc_asm_emit_reloc_a(
+            state,
+            tacc_asm_stmt_get_symbol(tacc_asm_stmt_get_sub(stmt, "imm"), "imm"),
+            0,
+            280 /* R_AARCH64_CONDBR19 */);
+        tacc_target_asm_out32_le(
+            state, (0x54 << 24) | tacc_asm_stmt_get_i32(stmt, "cond"));
+        break;
     }
 }
 
@@ -477,9 +487,11 @@ void tacc_target_asm_match_action_free(
     tacc_asm_form(matcher, "@gpr32sp", "w" str " %dreg", n); \
     tacc_asm_form(matcher, "@qreg", "q" str " %dreg", n);
 
-#define MK_COND(n, str)                                      \
-    tacc_asm_form(matcher, "@cond", str " %dcond", n);       \
-    tacc_asm_form(matcher, "@invcond", str " %dcond", n ^ 1)
+#define MK_COND(n, str)                                                     \
+    tacc_asm_form(matcher, "@cond", str " %dcond", n);                      \
+    tacc_asm_form(matcher, "@invcond", str " %dcond", n ^ 1);               \
+    tacc_asm_form(                                                          \
+        matcher, "b." str, "%dkind %dcond %?imm", ASMOP_BCC, n, "@armimm");
 
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     MK_SP_REGS(0, "0");
