@@ -953,6 +953,24 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32" /* rd */,
                   "@armimm",
                   "@lsl_opt");
+    tacc_asm_form(matcher,
+                  "movk",
+                  "%dkind %dsf %dopc %?rd, %?imm %?hw",
+                  ASMOP_MOV16,
+                  1,
+                  3,
+                  "@gpr" /* rd */,
+                  "@armimm",
+                  "@lsl_opt");
+    tacc_asm_form(matcher,
+                  "movk",
+                  "%dkind %dsf %dopc %?rd, %?imm %?hw",
+                  ASMOP_MOV16,
+                  0,
+                  3,
+                  "@gpr32" /* rd */,
+                  "@armimm",
+                  "@lsl_opt");
 
     tacc_asm_form(matcher,
                   "cset",
