@@ -553,13 +553,13 @@ void tacc_target_asm_match_action_free(
     tacc_asm_form(matcher, "@gprsp", "x" str " %dreg", n);   \
     tacc_asm_form(matcher, "@gpr32", "w" str " %dreg", n);   \
     tacc_asm_form(matcher, "@gpr32sp", "w" str " %dreg", n); \
-    tacc_asm_form(matcher, "@qreg", "q" str " %dreg", n);
+    tacc_asm_form(matcher, "@qreg", "q" str " %dreg", n)
 
 #define MK_COND(n, str)                                                     \
     tacc_asm_form(matcher, "@cond", str " %dcond", n);                      \
     tacc_asm_form(matcher, "@invcond", str " %dcond", n ^ 1);               \
     tacc_asm_form(                                                          \
-        matcher, "b." str, "%dkind %dcond %?imm", ASMOP_BCC, n, "@armimm");
+        matcher, "b." str, "%dkind %dcond %?imm", ASMOP_BCC, n, "@armimm")
 
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     MK_SP_REGS(0, "0");
