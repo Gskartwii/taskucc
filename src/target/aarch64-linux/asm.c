@@ -4,6 +4,7 @@
 
 enum tacc_target_asm_op {
     ASMOP_ADRP,
+    ASMOP_B,
     ASMOP_BLR,
     ASMOP_MOVIMM,
     ASMOP_ADDSUBIMM,
@@ -371,6 +372,14 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
             state,
             0xD63F0000 | (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5));
         break;
+    case ASMOP_B:
+        tacc_asm_emit_reloc_a(
+            state,
+            tacc_asm_stmt_get_symbol(tacc_asm_stmt_get_sub(stmt, "imm"), "imm"),
+            0,
+            282 /* R_AARCH64_JUMP26 */);
+        tacc_target_asm_out32_le(state, 5 << 26);
+        break;
     }
 }
 
@@ -644,4 +653,5 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@armimm");
 
     tacc_asm_form(matcher, "blr", "%dkind %?rn", ASMOP_BLR, "@gpr");
+    tacc_asm_form(matcher, "b", "%dkind %?imm", ASMOP_B, "@armimm");
 }
