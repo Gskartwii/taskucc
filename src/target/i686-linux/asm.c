@@ -583,6 +583,30 @@ static void tacc_target_asm_produce_shifts(struct tacc_asm_matcher *matcher,
                   reg);
 }
 
+static void tacc_target_asm_form_rm_1(struct tacc_asm_matcher *matcher,
+                                      uint32_t insn,
+                                      uint32_t reg_op,
+                                      uint32_t flags,
+                                      const char *key,
+                                      const char *reg) {
+    if (reg != NULL) {
+        tacc_asm_form(matcher,
+                      key,
+                      "%dkind %dopcode %dreg %?rm",
+                      INSTR_MODRM | flags,
+                      insn,
+                      reg_op,
+                      reg);
+    }
+    tacc_asm_form(matcher,
+                  key,
+                  "%dkind %dopcode %dreg %?rm",
+                  INSTR_MODRM | flags,
+                  insn,
+                  reg_op,
+                  "@sib");
+}
+
 #define GEN_BWLQS(base_name)                                              \
     base_name, base_name "b", base_name "w", base_name "l", base_name "q"
 #define GEN_CC(cc) "j" cc, "jn" cc, "set" cc, "setn" cc
@@ -670,6 +694,15 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     uint32_t width;
     uint32_t flags;
     uint32_t immflags;
+
+    tacc_asm_form(matcher, "@st", "%dreg %%st(0)", 0);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(1)", 1);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(2)", 2);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(3)", 3);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(4)", 4);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(5)", 5);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(6)", 6);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(7)", 7);
 
     tacc_target_asm_init_regs(matcher, "al", "ax", "eax", 0);
     tacc_target_asm_init_regs(matcher, "cl", "cx", "ecx", 1);
@@ -917,4 +950,68 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(
         matcher, "cwtd", "%dkind %dopcode", INSTR_SIMPLE | INSTRFLAG_66, 0x99);
     tacc_asm_form(matcher, "cltd", "%dkind %dopcode", INSTR_SIMPLE, 0x99);
+
+    tacc_target_asm_form_rm_1(matcher, 0xD9, 0, 0, "flds", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xD9, 2, 0, "fsts", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xD9, 3, 0, "fstps", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDD, 0, 0, "fldl", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDD, 2, 0, "fstl", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDD, 3, 0, "fstpl", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDB, 5, 0, "fldt", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDB, 7, 0, "fstpt", NULL);
+
+    tacc_asm_form(matcher,
+                  "faddp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDEC0,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fmulp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDEC8,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fsubp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDEE0,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fdivp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDEF0,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fxch",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFC8,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fstp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFD0,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fucomip",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFE8,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fucomip",
+                  "%dkind %dopcode %dreg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFE8,
+                  1);
+    tacc_asm_form(matcher,
+                  "fcomip",
+                  "%dkind %dopcode %dreg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFF0,
+                  1);
 }
