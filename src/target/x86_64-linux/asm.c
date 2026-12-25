@@ -84,8 +84,6 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
 }
 
 enum tacc_target_asm_stmt {
-    INSTR_MOVABS,
-
     INSTR_SIMPLE,
     INSTR_MODRM,
     INSTR_OP_PLUS_REG,
@@ -520,29 +518,6 @@ static void tacc_target_asm_emit_modrm_rm(uint32_t base_op,
     }
 }
 
-static void tacc_target_asm_emit_movabs(struct tacc_asm_statement *stmt,
-                                        struct tacc_asm_state *state,
-                                        uint8_t rex_init,
-                                        uint32_t width_flags) {
-    struct tacc_asm_symbol *from_op;
-    struct tacc_asm_statement *to_op;
-    uint8_t rex;
-    enum tacc_target_asm_reg to_reg;
-
-    from_op = tacc_asm_stmt_get_symbol(stmt, "imm");
-    to_op = tacc_asm_stmt_get_sub(stmt, "rm");
-
-    rex = rex_init;
-    to_reg = tacc_asm_stmt_get_reg(to_op);
-    to_reg = tacc_target_asm_normalize_reg((uint8_t) to_reg, &rex, 1);
-
-    rex = rex | 0x48;
-
-    tacc_target_asm_output_rex(state, rex);
-    tacc_asm_out8(state, (uint8_t) (0xB8 + (to_reg & 7)));
-    tacc_target_asm_out_le(state, width_flags, from_op);
-}
-
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
     uint32_t kind;
@@ -570,12 +545,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     imm_flags = flags & INSTRFLAG_IMM_FLAGS;
 
     switch ((enum tacc_target_asm_stmt)(kind & ~flags)) {
-    case INSTR_MOVABS:
-        tacc_target_asm_emit_movabs(stmt, state, rex_init, imm_flags);
-        /*
-         * emit_mov_imm has special logic emitting immediates; avoid double-emit
-         */
-        return;
     case INSTR_SIMPLE:
         tacc_target_asm_output_rex(state, rex_init);
         tacc_target_asm_out_multiop(
@@ -1217,14 +1186,16 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_form_2(matcher,
                            "movabsq",
                            "movabs",
-                           "%dkind $ %Eimm, %?rm",
-                           INSTR_MOVABS | INSTRFLAG_IMM64,
+                           "%dkind %dopcode $ %Eimm, %?reg",
+                           INSTR_OP_PLUS_REG | INSTRFLAG_IMM64 | INSTRFLAG_REXW,
+                           0xB8,
                            "@reg64");
     tacc_target_asm_form_2(matcher,
                            "movq",
                            "mov",
-                           "%dkind $ %Eimm, %?rm",
-                           INSTR_MOVABS | INSTRFLAG_IMM64,
+                           "%dkind %dopcode $ %Eimm, %?reg",
+                           INSTR_OP_PLUS_REG | INSTRFLAG_IMM64 | INSTRFLAG_REXW,
+                           0xB8,
                            "@reg64");
     tacc_asm_form(matcher,
                   "pushq",
