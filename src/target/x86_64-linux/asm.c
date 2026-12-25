@@ -85,17 +85,13 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
 
 enum tacc_target_asm_stmt {
     INSTR_MOV_IMM,
-    INSTR_PUSH_IMM,
-    INSTR_CALL_INDIRECT,
     INSTR_JUMP_CC,
-    INSTR_JUMP,
-    INSTR_RET,
-    INSTR_SEXT,
     INSTR_SHIFT,
     INSTR_SHIFT_IMM,
     INSTR_SET_CC,
     INSTR_MOVAPS,
 
+    INSTR_SIMPLE,
     INSTR_MODRM,
     INSTR_OP_PLUS_REG,
 
@@ -106,9 +102,22 @@ enum tacc_target_asm_stmt {
     INSTRFLAG_IMM16 = 0x10000000,
     INSTRFLAG_IMM32 = 0x18000000,
     INSTRFLAG_IMM64 = 0x20000000,
-    INSTRFLAG_IMM_WIDTH = 0x38000000,
-    INSTRFLAG_ALL = 0x3F000000
+    INSTRFLAG_IMM_PCREL = 0x40000000,
+    INSTRFLAG_IMM_FLAGS = 0x78000000,
+    INSTRFLAG_ALL = 0x7F000000
 };
+
+static void tacc_target_asm_emit_pcrel32(struct tacc_asm_state *state,
+                                         struct tacc_asm_symbol *symbol) {
+    tacc_assert(ASSERT_DIAG,
+                symbol->name != NULL,
+                "pc-relative relocation without target");
+    tacc_asm_emit_reloc_a(state, symbol, -4, 2 /* R_X86_64_PC32 */);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+    tacc_asm_out8(state, 0);
+}
 
 static void tacc_target_asm_out_le(struct tacc_asm_state *state,
                                    uint32_t imm_flags,
@@ -128,6 +137,9 @@ static void tacc_target_asm_out_le(struct tacc_asm_state *state,
         break;
     case INSTRFLAG_IMM32:
         tacc_target_asm_out32_le(state, symbol);
+        break;
+    case 0x58000000:
+        tacc_target_asm_emit_pcrel32(state, symbol);
         break;
     case INSTRFLAG_IMM64:
         tacc_target_asm_out64_le(state, symbol);
@@ -162,18 +174,6 @@ static void tacc_target_asm_out_multiop(struct tacc_asm_state *state,
     if (b4 != 0) {
         tacc_asm_out8(state, b4);
     }
-}
-
-static void tacc_target_asm_emit_pcrel32(struct tacc_asm_state *state,
-                                         struct tacc_asm_symbol *symbol) {
-    tacc_assert(ASSERT_DIAG,
-                symbol->name != NULL,
-                "pc-relative relocation without target");
-    tacc_asm_emit_reloc_a(state, symbol, -4, 2 /* R_X86_64_PC32 */);
-    tacc_asm_out8(state, 0);
-    tacc_asm_out8(state, 0);
-    tacc_asm_out8(state, 0);
-    tacc_asm_out8(state, 0);
 }
 
 enum tacc_target_asm_width {
@@ -629,7 +629,7 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     } else {
         op_mask = 1;
     }
-    imm_flags = flags & INSTRFLAG_IMM_WIDTH;
+    imm_flags = flags & INSTRFLAG_IMM_FLAGS;
 
     switch ((enum tacc_target_asm_stmt)(kind & ~flags)) {
     case INSTR_MOV_IMM:
@@ -638,8 +638,10 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
          * emit_mov_imm has special logic emitting immediates; avoid double-emit
          */
         return;
-    case INSTR_PUSH_IMM:
-        tacc_asm_out8(state, 0x68);
+    case INSTR_SIMPLE:
+        tacc_target_asm_output_rex(state, rex_init);
+        tacc_target_asm_out_multiop(state,
+                                    tacc_asm_stmt_get_i32(stmt, "opcode"));
         break;
     case INSTR_JUMP_CC:
         tacc_asm_out8(state, 0x0F);
@@ -649,18 +651,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         break;
     case INSTR_SET_CC:
         tacc_target_asm_emit_setcc(stmt, state);
-        break;
-    case INSTR_JUMP:
-        tacc_asm_out8(state, 0xE9);
-        tacc_target_asm_emit_pcrel32(state,
-                                     tacc_asm_stmt_get_symbol(stmt, "imm"));
-        break;
-    case INSTR_RET:
-        tacc_asm_out8(state, 0xC3);
-        break;
-    case INSTR_SEXT:
-        tacc_target_asm_output_rex(state, rex_init);
-        tacc_asm_out8(state, 0x99);
         break;
     case INSTR_MODRM:
         tacc_target_asm_emit_modrm_rm(tacc_asm_stmt_get_i32(stmt, "opcode") |
@@ -1514,12 +1504,16 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                                   (uint32_t) ASM_WIDTH_WQ | INSTRFLAG_REXW,
                                   GEN_BWLQS("pop"));
 
-    tacc_asm_form(
-        matcher, "pushq", "%dkind $ %Eimm", INSTR_PUSH_IMM | INSTRFLAG_IMM32);
+    tacc_asm_form(matcher,
+                  "pushq",
+                  "%dkind %dopcode $ %Eimm",
+                  INSTR_SIMPLE | INSTRFLAG_IMM32,
+                  0x68);
     tacc_asm_form(matcher,
                   "pushw",
-                  "%dkind $ %Eimm",
-                  INSTR_PUSH_IMM | INSTRFLAG_66 | INSTRFLAG_IMM16);
+                  "%dkind %dopcode $ %Eimm",
+                  INSTR_SIMPLE | INSTRFLAG_66 | INSTRFLAG_IMM16,
+                  0x68);
 
     tacc_target_asm_form_2(matcher,
                            "callq",
@@ -1584,13 +1578,22 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_asm_form(matcher, "jz", "%dkind %dcc %Eimm", INSTR_JUMP_CC, 4);
     tacc_asm_form(matcher, "jne", "%dkind %dcc %Eimm", INSTR_JUMP_CC, 5);
     tacc_asm_form(matcher, "jnz", "%dkind %dcc %Eimm", INSTR_JUMP_CC, 5);
-    tacc_asm_form(matcher, "jmp", "%dkind %Eimm", INSTR_JUMP);
+    tacc_asm_form(matcher,
+                  "jmp",
+                  "%dkind %dopcode %Eimm",
+                  INSTR_SIMPLE | INSTRFLAG_IMM32 | INSTRFLAG_IMM_PCREL,
+                  0xE9);
 
-    tacc_asm_form(matcher, "ret", "%dkind", INSTR_RET);
+    tacc_asm_form(matcher, "ret", "%dkind %dopcode", INSTR_SIMPLE, 0xC3);
 
-    tacc_asm_form(matcher, "cwtd", "%dkind", INSTR_SEXT | INSTRFLAG_66);
-    tacc_asm_form(matcher, "cltd", "%dkind", INSTR_SEXT);
-    tacc_asm_form(matcher, "cqto", "%dkind", INSTR_SEXT | INSTRFLAG_REXW);
+    tacc_asm_form(
+        matcher, "cwtd", "%dkind %dopcode", INSTR_SIMPLE | INSTRFLAG_66, 0x99);
+    tacc_asm_form(matcher, "cltd", "%dkind %dopcode", INSTR_SIMPLE, 0x99);
+    tacc_asm_form(matcher,
+                  "cqto",
+                  "%dkind %dopcode",
+                  INSTR_SIMPLE | INSTRFLAG_REXW,
+                  0x99);
 
     tacc_asm_form(matcher,
                   "movaps",
