@@ -87,9 +87,9 @@ Disassembly of section .text:
 	66 8f 00             	popw   (%rax)
 	68 00 03 00 00       	push   $0x300
 	66 68 00 03          	pushw  $0x300
-	0f 28 c1             	movaps %xmm1,%xmm0
-	0f 29 8d 00 00 00 00 	movaps %xmm1,0x0(%rbp)
-	44 0f 28 bd 00 00 00 	movaps 0x0(%rbp),%xmm15
+	0f 28 c8             	movaps %xmm0,%xmm1
+	0f 28 8d 00 00 00 00 	movaps 0x0(%rbp),%xmm1
+	44 0f 29 bd 00 00 00 	movaps %xmm15,0x0(%rbp)
 	00 
 	ff 14 18             	call   *(%rax,%rbx,1)
 	ff 10                	call   *(%rax)

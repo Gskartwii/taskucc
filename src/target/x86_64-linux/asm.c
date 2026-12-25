@@ -86,7 +86,6 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
 enum tacc_target_asm_stmt {
     INSTR_MOV_IMM,
     INSTR_SHIFT,
-    INSTR_MOVAPS,
 
     INSTR_SIMPLE,
     INSTR_MODRM,
@@ -636,14 +635,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_output_rex(state, rex_init);
         tacc_target_asm_out_multiop(
             state, tacc_asm_stmt_get_i32(stmt, "opcode") | op_mask);
-        break;
-    case INSTR_MOVAPS:
-        tacc_target_asm_emit_modrm_rm(
-            0x0F28 | op_mask,
-            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, "reg")),
-            tacc_asm_stmt_get_sub(stmt, "rm"),
-            rex_init,
-            state);
         break;
     case INSTR_SHIFT:
         tacc_target_asm_emit_modrm_rm(
@@ -1586,20 +1577,23 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
 
     tacc_asm_form(matcher,
                   "movaps",
-                  "%dkind %?reg, %?rm",
-                  INSTR_MOVAPS | INSTRFLAG_ALT,
+                  "%dkind %dopcode %?rm, %?reg",
+                  INSTR_MODRM | INSTRFLAG_ALT,
+                  0x0F28,
                   "@regxmm",
                   "@regxmm");
     tacc_asm_form(matcher,
                   "movaps",
-                  "%dkind %?reg, %?rm",
-                  INSTR_MOVAPS | INSTRFLAG_ALT,
+                  "%dkind %dopcode %?reg, %?rm",
+                  INSTR_MODRM | INSTRFLAG_ALT,
+                  0x0F29,
                   "@regxmm",
                   "@sib");
     tacc_asm_form(matcher,
                   "movaps",
-                  "%dkind %?rm, %?reg",
-                  INSTR_MOVAPS,
+                  "%dkind %dopcode %?rm, %?reg",
+                  INSTR_MODRM | INSTRFLAG_ALT,
+                  0x0F28,
                   "@sib",
                   "@regxmm");
 
