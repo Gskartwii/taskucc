@@ -88,6 +88,8 @@ enum tacc_target_asm_stmt {
     INSTR_MODRM,
     INSTR_OP_PLUS_REG,
 
+    INSTRFLAG_F2 = 0x400000,
+    INSTRFLAG_F3 = 0x800000,
     INSTRFLAG_66 = 0x1000000,
     INSTRFLAG_REXW = 0x2000000,
     INSTRFLAG_OR1 = 0x4000000,
@@ -97,7 +99,7 @@ enum tacc_target_asm_stmt {
     INSTRFLAG_IMM64 = 0x20000000,
     INSTRFLAG_IMM_PCREL = 0x40000000,
     INSTRFLAG_IMM_FLAGS = 0x78000000,
-    INSTRFLAG_ALL = 0x7F000000
+    INSTRFLAG_ALL = 0x7FC00000
 };
 
 static void tacc_target_asm_emit_pcrel32(struct tacc_asm_state *state,
@@ -532,6 +534,12 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     if ((flags & INSTRFLAG_66) != 0) {
         tacc_asm_out8(state, 0x66);
     }
+    if ((flags & INSTRFLAG_F2) != 0) {
+        tacc_asm_out8(state, 0xF2);
+    }
+    if ((flags & INSTRFLAG_F3) != 0) {
+        tacc_asm_out8(state, 0xF3);
+    }
     if ((flags & INSTRFLAG_REXW) != 0) {
         rex_init = 0x48;
     } else {
@@ -757,6 +765,30 @@ static void tacc_target_asm_form_rm(struct tacc_asm_matcher *matcher,
                            "@sib");
 }
 
+static void tacc_target_asm_form_rm_1(struct tacc_asm_matcher *matcher,
+                                      uint32_t insn,
+                                      uint32_t reg_op,
+                                      uint32_t flags,
+                                      const char *key,
+                                      const char *reg) {
+    if (reg != NULL) {
+        tacc_asm_form(matcher,
+                      key,
+                      "%dkind %dopcode %dreg %?rm",
+                      INSTR_MODRM | flags,
+                      insn,
+                      reg_op,
+                      reg);
+    }
+    tacc_asm_form(matcher,
+                  key,
+                  "%dkind %dopcode %dreg %?rm",
+                  INSTR_MODRM | flags,
+                  insn,
+                  reg_op,
+                  "@sib");
+}
+
 static void tacc_target_asm_produce_shifts(struct tacc_asm_matcher *matcher,
                                            uint32_t reg_op,
                                            uint32_t flags,
@@ -902,6 +934,15 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     uint32_t width;
     uint32_t flags;
     uint32_t immflags;
+
+    tacc_asm_form(matcher, "@st", "%dreg %%st(0)", 0);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(1)", 1);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(2)", 2);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(3)", 3);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(4)", 4);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(5)", 5);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(6)", 6);
+    tacc_asm_form(matcher, "@st", "%dreg %%st(7)", 7);
 
     tacc_target_asm_init_regs(matcher, "al", "ax", "eax", "rax", "xmm0", 0, 0);
     tacc_target_asm_init_regs(matcher, "cl", "cx", "ecx", "rcx", "xmm1", 1, 0);
@@ -1253,8 +1294,109 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "%dkind %dopcode",
                   INSTR_SIMPLE | INSTRFLAG_REXW,
                   0x99);
+
+    tacc_target_asm_form_rm_1(matcher, 0xD9, 0, 0, "flds", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xD9, 2, 0, "fsts", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xD9, 3, 0, "fstps", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDD, 0, 0, "fldl", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDD, 2, 0, "fstl", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDD, 3, 0, "fstpl", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDB, 5, 0, "fldt", NULL);
+    tacc_target_asm_form_rm_1(matcher, 0xDB, 7, 0, "fstpt", NULL);
+
+    tacc_asm_form(matcher,
+                  "faddp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDEC0,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fmulp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDEC8,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fsubp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDEE0,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fdivp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDEF0,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fxch",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFC8,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fstp",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFD0,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fucomip",
+                  "%dkind %dopcode %?reg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFE8,
+                  "@st");
+    tacc_asm_form(matcher,
+                  "fucomip",
+                  "%dkind %dopcode %dreg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFE8,
+                  1);
+    tacc_asm_form(matcher,
+                  "fcomip",
+                  "%dkind %dopcode %dreg",
+                  INSTR_OP_PLUS_REG,
+                  0xDFF0,
+                  1);
+
+    tacc_target_asm_form_rm_reg_1(matcher, 0x0F10, 0, "movups", "@regxmm");
+    tacc_target_asm_form_reg_rm_1(matcher, 0x0F11, 0, "movups", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F10, INSTRFLAG_66, "movupd", "@regxmm");
+    tacc_target_asm_form_reg_rm_1(
+        matcher, 0x0F11, INSTRFLAG_66, "movupd", "@regxmm");
     tacc_target_asm_form_rm_reg_1(matcher, 0x0F28, 0, "movaps", "@regxmm");
     tacc_target_asm_form_reg_rm_1(matcher, 0x0F29, 0, "movaps", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(matcher, 0x0F2F, 0, "comiss", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F2F, INSTRFLAG_66, "comisd", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(matcher, 0x0F2E, 0, "ucomiss", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F2E, INSTRFLAG_66, "ucomisd", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F10, INSTRFLAG_F3, "movss", "@regxmm");
+    tacc_target_asm_form_reg_rm_1(
+        matcher, 0x0F11, INSTRFLAG_F3, "movss", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F58, INSTRFLAG_F3, "addss", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F59, INSTRFLAG_F3, "mulss", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F5C, INSTRFLAG_F3, "subss", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F5E, INSTRFLAG_F3, "divss", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F10, INSTRFLAG_F2, "movsd", "@regxmm");
+    tacc_target_asm_form_reg_rm_1(
+        matcher, 0x0F11, INSTRFLAG_F2, "movsd", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F58, INSTRFLAG_F2, "addsd", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F59, INSTRFLAG_F2, "mulsd", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F5C, INSTRFLAG_F2, "subsd", "@regxmm");
+    tacc_target_asm_form_rm_reg_1(
+        matcher, 0x0F5E, INSTRFLAG_F2, "divsd", "@regxmm");
     tacc_target_asm_form_2(matcher,
                            "movslq",
                            "movsl",
