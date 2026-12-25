@@ -85,7 +85,6 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
 
 enum tacc_target_asm_stmt {
     INSTR_MOV_IMM,
-    INSTR_LEA,
     INSTR_PUSH_IMM,
     INSTR_CALL_INDIRECT,
     INSTR_JUMP_CC,
@@ -645,14 +644,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
     imm_flags = flags & INSTRFLAG_IMM_WIDTH;
 
     switch ((enum tacc_target_asm_stmt)(kind & ~flags)) {
-    case INSTR_LEA:
-        tacc_target_asm_emit_sib_r(
-            tacc_asm_stmt_get_sub(stmt, "rm"),
-            (uint8_t) tacc_asm_stmt_get_reg(tacc_asm_stmt_get_sub(stmt, "reg")),
-            0x8D,
-            rex_init,
-            state);
-        break;
     case INSTR_MOV_IMM:
         tacc_target_asm_emit_mov_imm(stmt, state, rex_init, imm_flags, op_mask);
         /*
@@ -1047,47 +1038,6 @@ static void tacc_target_asm_form_bwlq_imm_rm(struct tacc_asm_matcher *matcher,
                       insn,
                       reg,
                       "@sib");
-    }
-}
-
-static void tacc_target_asm_form_bwlq_sib_r(struct tacc_asm_matcher *matcher,
-                                            uint32_t insn,
-                                            uint32_t width,
-                                            const char *key,
-                                            const char *key_b,
-                                            const char *key_w,
-                                            const char *key_l,
-                                            const char *key_q) {
-    if ((width & ASM_WIDTH_B) != 0) {
-        tacc_target_asm_form_2(matcher,
-                               key_b,
-                               key,
-                               "%dkind %?rm, %?reg",
-                               insn | INSTRFLAG_ALT,
-                               "@sib",
-                               "@reg8");
-    }
-    if ((width & ASM_WIDTH_W) != 0) {
-        tacc_target_asm_form_2(matcher,
-                               key_w,
-                               key,
-                               "%dkind %?rm, %?reg",
-                               insn | INSTRFLAG_66,
-                               "@sib",
-                               "@reg16");
-    }
-    if ((width & ASM_WIDTH_L) != 0) {
-        tacc_target_asm_form_2(
-            matcher, key_l, key, "%dkind %?rm, %?reg", insn, "@sib", "@reg32");
-    }
-    if ((width & ASM_WIDTH_Q) != 0) {
-        tacc_target_asm_form_2(matcher,
-                               key_q,
-                               key,
-                               "%dkind %?rm, %?reg",
-                               insn | INSTRFLAG_REXW,
-                               "@sib",
-                               "@reg64");
     }
 }
 
@@ -1515,8 +1465,30 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_form_bwlq_imm_rm(
         matcher, 0x80, 7, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
 
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_LEA, ASM_WIDTH_WLQ, GEN_BWLQS("lea"));
+    tacc_target_asm_form_2(matcher,
+                           "leaw",
+                           "lea",
+                           "%dkind %dopcode %?rm, %?reg",
+                           INSTR_MODRM | INSTRFLAG_66,
+                           0x8D,
+                           "@sib",
+                           "@reg16");
+    tacc_target_asm_form_2(matcher,
+                           "leal",
+                           "lea",
+                           "%dkind %dopcode %?rm, %?reg",
+                           INSTR_MODRM,
+                           0x8D,
+                           "@sib",
+                           "@reg32");
+    tacc_target_asm_form_2(matcher,
+                           "leaq",
+                           "lea",
+                           "%dkind %dopcode %?rm, %?reg",
+                           INSTR_MODRM | INSTRFLAG_REXW,
+                           0x8D,
+                           "@sib",
+                           "@reg64");
 
     tacc_target_asm_form_2(matcher,
                            "pushw",
