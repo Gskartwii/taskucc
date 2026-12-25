@@ -866,6 +866,38 @@ static void tacc_cg_lval_to_rval(struct tacc_cg_state *state) {
     }
 }
 
+static enum tacc_expr_kind
+tacc_cg_assi_to_binop(enum tacc_expr_kind assi_binop) {
+    switch (assi_binop) {
+    case EX_ADD_ASSI:
+    case EX_INCR_POST:
+    case EX_INCR_PRE:
+        return EX_ADD;
+    case EX_SUB_ASSI:
+    case EX_DECR_POST:
+    case EX_DECR_PRE:
+        return EX_SUB;
+    case EX_MUL_ASSI:
+        return EX_MUL;
+    case EX_DIV_ASSI:
+        return EX_DIV;
+    case EX_REM_ASSI:
+        return EX_REM;
+    case EX_BAND_ASSI:
+        return EX_BAND;
+    case EX_BOR_ASSI:
+        return EX_BOR;
+    case EX_BXOR_ASSI:
+        return EX_BXOR;
+    case EX_LSH_ASSI:
+        return EX_SHL;
+    case EX_RSH_ASSI:
+        return EX_SHR;
+    default:
+        tacc_assert(ASSERT_ICE, 0, "this is not an assignment binop");
+    }
+}
+
 static void tacc_cg_compile_expr(struct tacc_cg_state *state,
                                  struct tacc_expr *expr) {
     struct tacc_val *val;
@@ -1122,7 +1154,6 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
                 expr->extra.type->type_extension));
         break;
 
-    case EX_UNINIT:
     case EX_ADD_ASSI:
     case EX_SUB_ASSI:
     case EX_MUL_ASSI:
@@ -1133,10 +1164,44 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_BXOR_ASSI:
     case EX_LSH_ASSI:
     case EX_RSH_ASSI:
+        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_dup(state);
+        tacc_cg_deref(state);
+        tacc_cg_compile_expr(state, expr->op2);
+        tacc_cg_binop(state, tacc_cg_assi_to_binop(expr->kind));
+        tacc_cg_dup(state);
+        tacc_cg_rot(state);
+        tacc_cg_swap(state);
+        tacc_cg_compile_assign(state);
+        break;
+
     case EX_INCR_PRE:
     case EX_DECR_PRE:
+        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_dup(state);
+        tacc_cg_deref(state);
+        tacc_cg_const_sint(state, 1);
+        tacc_cg_binop(state, tacc_cg_assi_to_binop(expr->kind));
+        tacc_cg_dup(state);
+        tacc_cg_rot(state);
+        tacc_cg_swap(state);
+        tacc_cg_compile_assign(state);
+        break;
+
     case EX_INCR_POST:
     case EX_DECR_POST:
+        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_dup(state);
+        tacc_cg_deref(state);
+        tacc_cg_dup(state);
+        tacc_cg_const_sint(state, 1);
+        tacc_cg_binop(state, tacc_cg_assi_to_binop(expr->kind));
+        tacc_cg_rot(state);
+        tacc_cg_swap(state);
+        tacc_cg_compile_assign(state);
+        break;
+
+    case EX_UNINIT:
     case EX_SIZEOF:
     case EX_SELECT:
     case EX_COMPOUND_LIT:
