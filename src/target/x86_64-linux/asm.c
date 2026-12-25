@@ -1021,6 +1021,15 @@ static void tacc_target_asm_form_bwlq_rm_reg(struct tacc_asm_matcher *matcher,
                                insn,
                                "@reg8",
                                "@reg8");
+        tacc_target_asm_form_2(matcher,
+                               key_b,
+                               key,
+                               "%dkind %dopcode %?rm, %?reg",
+                               INSTR_MODRM |
+                                   (INSTRFLAG_ALT & suppressed_flag_mask),
+                               insn,
+                               "@sib",
+                               "@reg8");
     }
     if ((flags & ASM_WIDTH_W) != 0) {
         tacc_target_asm_form_2(matcher,
@@ -1032,6 +1041,15 @@ static void tacc_target_asm_form_bwlq_rm_reg(struct tacc_asm_matcher *matcher,
                                insn,
                                "@reg16",
                                "@reg16");
+        tacc_target_asm_form_2(matcher,
+                               key_w,
+                               key,
+                               "%dkind %dopcode %?rm, %?reg",
+                               INSTR_MODRM |
+                                   (INSTRFLAG_66 & suppressed_flag_mask),
+                               insn,
+                               "@sib",
+                               "@reg16");
     }
     if ((flags & ASM_WIDTH_L) != 0) {
         tacc_target_asm_form_2(matcher,
@@ -1041,6 +1059,14 @@ static void tacc_target_asm_form_bwlq_rm_reg(struct tacc_asm_matcher *matcher,
                                INSTR_MODRM,
                                insn,
                                "@reg32",
+                               "@reg32");
+        tacc_target_asm_form_2(matcher,
+                               key_l,
+                               key,
+                               "%dkind %dopcode %?rm, %?reg",
+                               INSTR_MODRM,
+                               insn,
+                               "@sib",
                                "@reg32");
     }
     if ((flags & ASM_WIDTH_Q) != 0) {
@@ -1052,6 +1078,15 @@ static void tacc_target_asm_form_bwlq_rm_reg(struct tacc_asm_matcher *matcher,
                                    (INSTRFLAG_REXW & suppressed_flag_mask),
                                insn,
                                "@reg64",
+                               "@reg64");
+        tacc_target_asm_form_2(matcher,
+                               key_q,
+                               key,
+                               "%dkind %dopcode %?rm, %?reg",
+                               INSTR_MODRM |
+                                   (INSTRFLAG_REXW & suppressed_flag_mask),
+                               insn,
+                               "@sib",
                                "@reg64");
     }
 }
@@ -1636,38 +1671,26 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, 0x8A, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_MOV_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_MOV_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_rm_reg(
         matcher, 0x02, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_ADD_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_ADD_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("add"));
     tacc_target_asm_form_bwlq_rm_reg(
         matcher, 0x2A, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_SUB_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_SUB_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("sub"));
     tacc_target_asm_form_bwlq_rm_reg(
         matcher, 0x32, ASM_WIDTH_BWLQ, GEN_BWLQS("xor"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_XOR_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("xor"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_XOR_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("xor"));
     tacc_target_asm_form_bwlq_rm_reg(
         matcher, 0x0A, ASM_WIDTH_BWLQ, GEN_BWLQS("or"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_OR_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("or"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_OR_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("or"));
     tacc_target_asm_form_bwlq_rm_reg(
         matcher, 0x22, ASM_WIDTH_BWLQ, GEN_BWLQS("and"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_AND_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("and"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_AND_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("and"));
     tacc_target_asm_form_bwlq_imm_r(
         matcher, INSTR_MOV_IMM, ASM_WIDTH_BWL, GEN_BWLQS("mov"));
     tacc_target_asm_form_bwlq_imm_sib(
@@ -1711,8 +1734,6 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, 0x84, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_TEST_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_TEST_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
     tacc_target_asm_form_bwlq_imm_r(
         matcher, INSTR_TEST_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("test"));
     tacc_target_asm_form_bwlq_imm_sib(
@@ -1721,8 +1742,6 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, 0x3A, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
     tacc_target_asm_form_bwlq_r_sib(
         matcher, INSTR_CMP_REG, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_CMP_FROM, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
     tacc_target_asm_form_bwlq_imm_r(
         matcher, INSTR_CMP_IMM, ASM_WIDTH_BWLQ, GEN_BWLQS("cmp"));
     tacc_target_asm_form_bwlq_imm_sib(
@@ -1893,8 +1912,6 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         matcher, 0xF6, 7, ASM_WIDTH_BWLQ, GEN_BWLQS("idiv"));
     tacc_target_asm_form_bwlq_rm_reg(
         matcher, 0x0FAF, ASM_WIDTH_WLQ, GEN_BWLQS("imul"));
-    tacc_target_asm_form_bwlq_sib_r(
-        matcher, INSTR_IMUL_REG2, ASM_WIDTH_WLQ, GEN_BWLQS("imul"));
 
     tacc_target_asm_produce_shifts(matcher, 4, GEN_BWLQS("shl"));
     tacc_target_asm_produce_shifts(matcher, 5, GEN_BWLQS("shr"));
