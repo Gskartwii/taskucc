@@ -642,12 +642,32 @@ static void tacc_target_asm_form_rm_reg(struct tacc_asm_matcher *matcher,
                            "@sib",
                            reg);
 }
-static void tacc_target_asm_form_bwlq_reg_rm(struct tacc_asm_matcher *matcher,
-                                             uint32_t insn,
-                                             uint32_t flags,
-                                             const char *key,
-                                             const char *key_prefixed,
-                                             const char *reg) {
+static void tacc_target_asm_form_rm_reg_1(struct tacc_asm_matcher *matcher,
+                                          uint32_t insn,
+                                          uint32_t flags,
+                                          const char *key,
+                                          const char *reg) {
+    tacc_asm_form(matcher,
+                  key,
+                  "%dkind %dopcode %?rm, %?reg",
+                  INSTR_MODRM | flags,
+                  insn,
+                  reg,
+                  reg);
+    tacc_asm_form(matcher,
+                  key,
+                  "%dkind %dopcode %?rm, %?reg",
+                  INSTR_MODRM | flags,
+                  insn,
+                  "@sib",
+                  reg);
+}
+static void tacc_target_asm_form_reg_rm(struct tacc_asm_matcher *matcher,
+                                        uint32_t insn,
+                                        uint32_t flags,
+                                        const char *key,
+                                        const char *key_prefixed,
+                                        const char *reg) {
     tacc_target_asm_form_2(matcher,
                            key_prefixed,
                            key,
@@ -664,6 +684,26 @@ static void tacc_target_asm_form_bwlq_reg_rm(struct tacc_asm_matcher *matcher,
                            insn,
                            reg,
                            "@sib");
+}
+static void tacc_target_asm_form_reg_rm_1(struct tacc_asm_matcher *matcher,
+                                          uint32_t insn,
+                                          uint32_t flags,
+                                          const char *key,
+                                          const char *reg) {
+    tacc_asm_form(matcher,
+                  key,
+                  "%dkind %dopcode %?reg, %?rm",
+                  INSTR_MODRM | flags,
+                  insn,
+                  reg,
+                  reg);
+    tacc_asm_form(matcher,
+                  key,
+                  "%dkind %dopcode %?reg, %?rm",
+                  INSTR_MODRM | flags,
+                  insn,
+                  reg,
+                  "@sib");
 }
 static void tacc_target_asm_form_imm_rm(struct tacc_asm_matcher *matcher,
                                         uint32_t insn,
@@ -990,23 +1030,17 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
             immflags = flags | INSTRFLAG_IMM32;
         }
         tacc_target_asm_form_rm_reg(matcher, 0x8A, flags, WPICK("mov"), reg);
-        tacc_target_asm_form_bwlq_reg_rm(
-            matcher, 0x88, flags, WPICK("mov"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x88, flags, WPICK("mov"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x02, flags, WPICK("add"), reg);
-        tacc_target_asm_form_bwlq_reg_rm(
-            matcher, 0x00, flags, WPICK("add"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x00, flags, WPICK("add"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x2A, flags, WPICK("sub"), reg);
-        tacc_target_asm_form_bwlq_reg_rm(
-            matcher, 0x28, flags, WPICK("sub"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x28, flags, WPICK("sub"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x32, flags, WPICK("xor"), reg);
-        tacc_target_asm_form_bwlq_reg_rm(
-            matcher, 0x08, flags, WPICK("xor"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x08, flags, WPICK("xor"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x0A, flags, WPICK("or"), reg);
-        tacc_target_asm_form_bwlq_reg_rm(
-            matcher, 0x08, flags, WPICK("or"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x08, flags, WPICK("or"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x22, flags, WPICK("and"), reg);
-        tacc_target_asm_form_bwlq_reg_rm(
-            matcher, 0x20, flags, WPICK("and"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x20, flags, WPICK("and"), reg);
         tacc_target_asm_form_imm_rm(
             matcher, 0x80, 0, immflags, WPICK("add"), reg);
         tacc_target_asm_form_imm_rm(
@@ -1025,13 +1059,11 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
 
         /* Order is insignificant, but we must generate 0x84 opcode. */
         tacc_target_asm_form_rm_reg(matcher, 0x84, flags, WPICK("test"), reg);
-        tacc_target_asm_form_bwlq_reg_rm(
-            matcher, 0x84, flags, WPICK("test"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x84, flags, WPICK("test"), reg);
         tacc_target_asm_form_imm_rm(
             matcher, 0xF6, 0, immflags, WPICK("test"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x3A, flags, WPICK("cmp"), reg);
-        tacc_target_asm_form_bwlq_reg_rm(
-            matcher, 0x38, flags, WPICK("cmp"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x38, flags, WPICK("cmp"), reg);
         tacc_target_asm_form_imm_rm(
             matcher, 0x80, 7, immflags, WPICK("cmp"), reg);
 
@@ -1221,27 +1253,8 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "%dkind %dopcode",
                   INSTR_SIMPLE | INSTRFLAG_REXW,
                   0x99);
-    tacc_asm_form(matcher,
-                  "movaps",
-                  "%dkind %dopcode %?rm, %?reg",
-                  INSTR_MODRM,
-                  0x0F28,
-                  "@regxmm",
-                  "@regxmm");
-    tacc_asm_form(matcher,
-                  "movaps",
-                  "%dkind %dopcode %?reg, %?rm",
-                  INSTR_MODRM,
-                  0x0F29,
-                  "@regxmm",
-                  "@sib");
-    tacc_asm_form(matcher,
-                  "movaps",
-                  "%dkind %dopcode %?rm, %?reg",
-                  INSTR_MODRM,
-                  0x0F28,
-                  "@sib",
-                  "@regxmm");
+    tacc_target_asm_form_rm_reg_1(matcher, 0x0F28, 0, "movaps", "@regxmm");
+    tacc_target_asm_form_reg_rm_1(matcher, 0x0F29, 0, "movaps", "@regxmm");
     tacc_target_asm_form_2(matcher,
                            "movslq",
                            "movsl",
