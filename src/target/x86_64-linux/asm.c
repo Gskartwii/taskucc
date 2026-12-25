@@ -605,18 +605,6 @@ static void tacc_target_asm_emit_mov_imm(struct tacc_asm_statement *stmt,
         stmt, state, 0xC6 | op_mask, width_flags, rex, 0);
 }
 
-static void tacc_target_asm_emit_call_indirect(struct tacc_asm_statement *stmt,
-                                               struct tacc_asm_state *state) {
-    struct tacc_asm_statement *operand;
-
-    operand = tacc_asm_stmt_get_sub(stmt, "callee");
-    if (tacc_asm_stmt_is_sib(operand)) {
-        tacc_target_asm_emit_sib_r(operand, 2, 0xFF, 0, state);
-        return;
-    }
-    tacc_target_asm_emit_rr(2, tacc_asm_stmt_get_reg(operand), 0xFF, 0, state);
-}
-
 void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                                        struct tacc_asm_state *state) {
     uint32_t kind;
@@ -650,9 +638,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
          * emit_mov_imm has special logic emitting immediates; avoid double-emit
          */
         return;
-    case INSTR_CALL_INDIRECT:
-        tacc_target_asm_emit_call_indirect(stmt, state);
-        break;
     case INSTR_PUSH_IMM:
         tacc_asm_out8(state, 0x68);
         break;
@@ -1539,14 +1524,18 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
     tacc_target_asm_form_2(matcher,
                            "callq",
                            "call",
-                           "%dkind * %?callee",
-                           INSTR_CALL_INDIRECT,
+                           "%dkind %dopcode %dreg * %?rm",
+                           INSTR_MODRM,
+                           0xFF,
+                           2,
                            "@sib");
     tacc_target_asm_form_2(matcher,
                            "callq",
                            "call",
-                           "%dkind * %?callee",
-                           INSTR_CALL_INDIRECT,
+                           "%dkind %dopcode %dreg * %?rm",
+                           INSTR_MODRM,
+                           0xFF,
+                           2,
                            "@reg64");
 
     tacc_asm_form(
