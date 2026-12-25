@@ -3,13 +3,13 @@
 Disassembly of section .text:
 
 <a-0xe3>:
-	88 e0                	mov    %ah,%al
-	40 88 e8             	mov    %bpl,%al
-	45 88 fe             	mov    %r15b,%r14b
-	66 89 c5             	mov    %ax,%bp
-	89 c5                	mov    %eax,%ebp
-	48 89 c5             	mov    %rax,%rbp
-	48 89 c4             	mov    %rax,%rsp
+	8a c4                	mov    %ah,%al
+	40 8a c5             	mov    %bpl,%al
+	45 8a f7             	mov    %r15b,%r14b
+	66 8b e8             	mov    %ax,%bp
+	8b e8                	mov    %eax,%ebp
+	48 8b e8             	mov    %rax,%rbp
+	48 8b e0             	mov    %rax,%rsp
 	48 89 84 24 04 00 00 	mov    %rax,0x4(%rsp)
 	00 
 	48 89 85 08 00 00 00 	mov    %rax,0x8(%rbp)
