@@ -177,6 +177,7 @@ static uint32_t tacc_target_asm_check_imm_bounds(uint32_t imm,
                                                  uint32_t shift,
                                                  tacc_bool is_signed) {
     uint32_t mask;
+    uint32_t inv_mask;
 
     tacc_assert(ASSERT_DIAG,
                 (imm & (((uint32_t) 1 << shift) - 1)) == 0,
@@ -184,8 +185,9 @@ static uint32_t tacc_target_asm_check_imm_bounds(uint32_t imm,
 
     mask = (((uint32_t) 1) << (shift + width)) - 1;
     if (is_signed) {
+        inv_mask = ~mask;
         tacc_assert(ASSERT_DIAG,
-                    (imm & ~mask) == 0 || (imm & ~mask) == ~mask,
+                    ((imm & inv_mask) == 0) || ((imm & inv_mask) == inv_mask),
                     "immediate out of bounds");
     } else {
         tacc_assert(ASSERT_DIAG, imm <= mask, "immediate out of bounds");
