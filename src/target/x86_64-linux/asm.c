@@ -85,7 +85,6 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
 
 enum tacc_target_asm_stmt {
     INSTR_MOV_IMM,
-    INSTR_JUMP_CC,
     INSTR_SHIFT,
     INSTR_SHIFT_IMM,
     INSTR_SET_CC,
@@ -525,24 +524,6 @@ static void tacc_target_asm_emit_modrm_rm(uint32_t base_op,
     }
 }
 
-static void tacc_target_asm_emit_setcc(struct tacc_asm_statement *stmt,
-                                       struct tacc_asm_state *state) {
-    uint32_t cc;
-    struct tacc_asm_statement *to_op;
-
-    cc = tacc_asm_stmt_get_i32(stmt, "cc");
-    to_op = tacc_asm_stmt_get_sub(stmt, "rm");
-
-    if (tacc_asm_stmt_is_reg(to_op)) {
-        tacc_target_asm_emit_rr(
-            0, tacc_asm_stmt_get_reg(to_op), 0x0F90 | cc, 0, state);
-    } else if (tacc_asm_stmt_is_sib(to_op)) {
-        tacc_target_asm_emit_sib_r(to_op, 0, 0x0F90 | cc, 0, state);
-    } else {
-        tacc_assert(ASSERT_ICE, 0, "I don't know this kind of modrm");
-    }
-}
-
 static void tacc_target_asm_emit_imm_r_sib(struct tacc_asm_statement *stmt,
                                            struct tacc_asm_state *state,
                                            uint8_t op,
@@ -642,15 +623,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_output_rex(state, rex_init);
         tacc_target_asm_out_multiop(state,
                                     tacc_asm_stmt_get_i32(stmt, "opcode"));
-        break;
-    case INSTR_JUMP_CC:
-        tacc_asm_out8(state, 0x0F);
-        tacc_asm_out8(state, 0x80 | (tacc_asm_stmt_get_i32(stmt, "cc") & 0xFF));
-        tacc_target_asm_emit_pcrel32(state,
-                                     tacc_asm_stmt_get_symbol(stmt, "imm"));
-        break;
-    case INSTR_SET_CC:
-        tacc_target_asm_emit_setcc(stmt, state);
         break;
     case INSTR_MODRM:
         tacc_target_asm_emit_modrm_rm(tacc_asm_stmt_get_i32(stmt, "opcode") |
@@ -1184,6 +1156,7 @@ static void tacc_target_asm_produce_shifts(struct tacc_asm_matcher *matcher,
 
 #define GEN_BWLQS(base_name)                                              \
     base_name, base_name "b", base_name "w", base_name "l", base_name "q"
+#define GEN_CC(cc) "j" cc, "jn" cc, "set" cc, "setn" cc
 
 static void tacc_target_asm_init_regs(struct tacc_asm_matcher *matcher,
                                       char *name_8,
@@ -1265,6 +1238,54 @@ static void tacc_target_asm_produce_exts(struct tacc_asm_matcher *matcher,
                            0x0FB6 + 8 * is_sign_extend,
                            "@sib",
                            out_width_str);
+}
+
+static void tacc_target_asm_gen_cc(struct tacc_asm_matcher *matcher,
+                                   const char *jcc,
+                                   const char *jncc,
+                                   const char *setcc,
+                                   const char *setncc,
+                                   uint8_t cc_id) {
+    tacc_asm_form(matcher,
+                  jcc,
+                  "%dkind %dopcode %Eimm",
+                  INSTR_SIMPLE | INSTRFLAG_IMM32 | INSTRFLAG_IMM_PCREL,
+                  0x0F80 | cc_id);
+    tacc_asm_form(matcher,
+                  jncc,
+                  "%dkind %dopcode %Eimm",
+                  INSTR_SIMPLE | INSTRFLAG_IMM32 | INSTRFLAG_IMM_PCREL,
+                  0x0F80 | (cc_id ^ 1));
+
+    tacc_asm_form(matcher,
+                  setcc,
+                  "%dkind %dopcode %dreg %?rm",
+                  INSTR_MODRM | INSTRFLAG_ALT,
+                  0x0F90 | cc_id,
+                  0,
+                  "@reg8");
+    tacc_asm_form(matcher,
+                  setcc,
+                  "%dkind %dopcode %dreg %?rm",
+                  INSTR_MODRM | INSTRFLAG_ALT,
+                  0x0F90 | cc_id,
+                  0,
+                  "@sib");
+
+    tacc_asm_form(matcher,
+                  setncc,
+                  "%dkind %dopcode %dreg %?rm",
+                  INSTR_MODRM | INSTRFLAG_ALT,
+                  0x0F90 | (cc_id ^ 1),
+                  0,
+                  "@reg8");
+    tacc_asm_form(matcher,
+                  setncc,
+                  "%dkind %dopcode %dreg %?rm",
+                  INSTR_MODRM | INSTRFLAG_ALT,
+                  0x0F90 | (cc_id ^ 1),
+                  0,
+                  "@sib");
 }
 
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
@@ -1532,52 +1553,22 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                            2,
                            "@reg64");
 
-    tacc_asm_form(
-        matcher, "setb", "%dkind %dcc %?rm", INSTR_SET_CC, 2, "@reg8");
-    tacc_asm_form(matcher, "setb", "%dkind %dcc %?rm", INSTR_SET_CC, 2, "@sib");
-    tacc_asm_form(
-        matcher, "setae", "%dkind %dcc %?rm", INSTR_SET_CC, 3, "@reg8");
-    tacc_asm_form(
-        matcher, "setae", "%dkind %dcc %?rm", INSTR_SET_CC, 3, "@sib");
-    tacc_asm_form(
-        matcher, "sete", "%dkind %dcc %?rm", INSTR_SET_CC, 4, "@reg8");
-    tacc_asm_form(matcher, "sete", "%dkind %dcc %?rm", INSTR_SET_CC, 4, "@sib");
-    tacc_asm_form(
-        matcher, "sete", "%dkind %dcc %?rm", INSTR_SET_CC, 4, "@reg8");
-    tacc_asm_form(matcher, "sete", "%dkind %dcc %?rm", INSTR_SET_CC, 4, "@sib");
-    tacc_asm_form(
-        matcher, "setne", "%dkind %dcc %?rm", INSTR_SET_CC, 5, "@reg8");
-    tacc_asm_form(
-        matcher, "setne", "%dkind %dcc %?rm", INSTR_SET_CC, 5, "@sib");
-    tacc_asm_form(
-        matcher, "setbe", "%dkind %dcc %?rm", INSTR_SET_CC, 6, "@reg8");
-    tacc_asm_form(
-        matcher, "setbe", "%dkind %dcc %?rm", INSTR_SET_CC, 6, "@sib");
-    tacc_asm_form(
-        matcher, "seta", "%dkind %dcc %?rm", INSTR_SET_CC, 7, "@reg8");
-    tacc_asm_form(matcher, "seta", "%dkind %dcc %?rm", INSTR_SET_CC, 7, "@sib");
-    tacc_asm_form(
-        matcher, "setl", "%dkind %dcc %?rm", INSTR_SET_CC, 12, "@reg8");
-    tacc_asm_form(
-        matcher, "setl", "%dkind %dcc %?rm", INSTR_SET_CC, 12, "@sib");
-    tacc_asm_form(
-        matcher, "setge", "%dkind %dcc %?rm", INSTR_SET_CC, 13, "@reg8");
-    tacc_asm_form(
-        matcher, "setge", "%dkind %dcc %?rm", INSTR_SET_CC, 13, "@sib");
-    tacc_asm_form(
-        matcher, "setle", "%dkind %dcc %?rm", INSTR_SET_CC, 14, "@reg8");
-    tacc_asm_form(
-        matcher, "setle", "%dkind %dcc %?rm", INSTR_SET_CC, 14, "@sib");
-    tacc_asm_form(
-        matcher, "setg", "%dkind %dcc %?rm", INSTR_SET_CC, 15, "@reg8");
-    tacc_asm_form(
-        matcher, "setg", "%dkind %dcc %?rm", INSTR_SET_CC, 15, "@sib");
+    tacc_target_asm_gen_cc(matcher, GEN_CC("o"), 0);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("b"), 2);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("c"), 2);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("ae"), 3);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("z"), 4);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("e"), 4);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("be"), 6);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("a"), 7);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("s"), 8);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("p"), 10);
+    tacc_target_asm_gen_cc(matcher, "jpe", "jpo", "setpe", "setpo", 10);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("l"), 12);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("ge"), 13);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("le"), 14);
+    tacc_target_asm_gen_cc(matcher, GEN_CC("g"), 15);
 
-    tacc_asm_form(matcher, "jae", "%dkind %dcc %Eimm", INSTR_JUMP_CC, 3);
-    tacc_asm_form(matcher, "je", "%dkind %dcc %Eimm", INSTR_JUMP_CC, 4);
-    tacc_asm_form(matcher, "jz", "%dkind %dcc %Eimm", INSTR_JUMP_CC, 4);
-    tacc_asm_form(matcher, "jne", "%dkind %dcc %Eimm", INSTR_JUMP_CC, 5);
-    tacc_asm_form(matcher, "jnz", "%dkind %dcc %Eimm", INSTR_JUMP_CC, 5);
     tacc_asm_form(matcher,
                   "jmp",
                   "%dkind %dopcode %Eimm",
