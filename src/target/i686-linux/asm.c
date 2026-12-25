@@ -891,6 +891,62 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                                         flags & (uint32_t) ~INSTRFLAG_OR1,
                                         WPICK("imul"),
                                         reg);
+            tacc_target_asm_form_2(matcher,
+                                   WPICK("shld"),
+                                   "%dkind %dopcode $%Eimm, %?reg, %?rm",
+                                   INSTR_MODRM | flags | INSTRFLAG_IMM8,
+                                   0x0FA4,
+                                   reg,
+                                   reg);
+            tacc_target_asm_form_2(matcher,
+                                   WPICK("shld"),
+                                   "%dkind %dopcode $%Eimm, %?reg, %?rm",
+                                   INSTR_MODRM | flags | INSTRFLAG_IMM8,
+                                   0x0FA4,
+                                   reg,
+                                   "@sib");
+            tacc_target_asm_form_2(matcher,
+                                   WPICK("shld"),
+                                   "%dkind %dopcode %% cl, %?reg, %?rm",
+                                   INSTR_MODRM | flags,
+                                   0x0FA5,
+                                   reg,
+                                   reg);
+            tacc_target_asm_form_2(matcher,
+                                   WPICK("shld"),
+                                   "%dkind %dopcode %% cl, %?reg, %?rm",
+                                   INSTR_MODRM | flags,
+                                   0x0FA5,
+                                   reg,
+                                   "@sib");
+            tacc_target_asm_form_2(matcher,
+                                   WPICK("shrd"),
+                                   "%dkind %dopcode $%Eimm, %?reg, %?rm",
+                                   INSTR_MODRM | flags | INSTRFLAG_IMM8,
+                                   0x0FAC,
+                                   reg,
+                                   reg);
+            tacc_target_asm_form_2(matcher,
+                                   WPICK("shrd"),
+                                   "%dkind %dopcode $%Eimm, %?reg, %?rm",
+                                   INSTR_MODRM | flags | INSTRFLAG_IMM8,
+                                   0x0FAC,
+                                   reg,
+                                   "@sib");
+            tacc_target_asm_form_2(matcher,
+                                   WPICK("shrd"),
+                                   "%dkind %dopcode %%cl, %?reg, %?rm",
+                                   INSTR_MODRM | flags,
+                                   0x0FAD,
+                                   reg,
+                                   reg);
+            tacc_target_asm_form_2(matcher,
+                                   WPICK("shrd"),
+                                   "%dkind %dopcode %%cl, %?reg, %?rm",
+                                   INSTR_MODRM | flags,
+                                   0x0FAD,
+                                   reg,
+                                   "@sib");
         }
 
         tacc_target_asm_produce_shifts(matcher, 4, flags, WPICK("shl"), reg);
