@@ -2,7 +2,7 @@
 
 Disassembly of section .text:
 
-<a-0xe3>:
+<a-0xea>:
 	8a c4                	mov    %ah,%al
 	40 8a c5             	mov    %bpl,%al
 	45 8a f7             	mov    %r15b,%r14b
@@ -38,20 +38,20 @@ Disassembly of section .text:
 	00 
 	48 b8 00 00 00 00 00 	movabs $0x0,%rax
 	00 00 00 
-	b8 00 00 00 00       	mov    $0x0,%eax
-	66 b8 00 00          	mov    $0x0,%ax
-	b0 00                	mov    $0x0,%al
+	c7 c0 00 00 00 00    	mov    $0x0,%eax
+	66 c7 c0 00 00       	mov    $0x0,%ax
+	c6 c0 00             	mov    $0x0,%al
 	48 b8 01 00 00 00 00 	movabs $0x1,%rax
 	00 00 00 
-	b8 01 00 00 00       	mov    $0x1,%eax
-	66 b8 01 00          	mov    $0x1,%ax
-	b0 01                	mov    $0x1,%al
+	c7 c0 01 00 00 00    	mov    $0x1,%eax
+	66 c7 c0 01 00       	mov    $0x1,%ax
+	c6 c0 01             	mov    $0x1,%al
 	c6 00 01             	movb   $0x1,(%rax)
 	c6 80 30 00 00 00 01 	movb   $0x1,0x30(%rax)
 	66 c7 00 01 00       	movw   $0x1,(%rax)
 	66 c7 80 30 00 00 00 	movw   $0x1,0x30(%rax)
 	01 00 
-	41 b8 01 00 00 00    	mov    $0x1,%r8d
+	41 c7 c0 01 00 00 00 	mov    $0x1,%r8d
 	48 b8 00 00 00 00 00 	movabs $0xf0000000000,%rax
 	0f 00 00 
 	48 b8 00 00 00 00 00 	movabs $0x0,%rax
