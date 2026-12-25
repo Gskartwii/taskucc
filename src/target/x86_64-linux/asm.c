@@ -642,32 +642,6 @@ static void tacc_target_asm_form_bwlq_rm_reg(struct tacc_asm_matcher *matcher,
                            "@sib",
                            reg);
 }
-static void tacc_target_asm_form_bwlq_r(struct tacc_asm_matcher *matcher,
-                                        uint32_t insn,
-                                        uint32_t reg_op,
-                                        uint32_t flags,
-                                        const char *key,
-                                        const char *key_prefixed,
-                                        const char *reg) {
-    tacc_target_asm_form_2(matcher,
-                           key_prefixed,
-                           key,
-                           "%dkind %dopcode %dreg %?rm",
-                           INSTR_MODRM | flags,
-                           insn,
-                           reg_op,
-                           reg,
-                           reg);
-    tacc_target_asm_form_2(matcher,
-                           key_prefixed,
-                           key,
-                           "%dkind %dopcode %dreg %?rm",
-                           INSTR_MODRM | flags,
-                           insn,
-                           reg_op,
-                           "@sib",
-                           reg);
-}
 static void tacc_target_asm_form_bwlq_r_rm(struct tacc_asm_matcher *matcher,
                                            uint32_t insn,
                                            uint32_t flags,
@@ -1163,7 +1137,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
             matcher, 0xF6, 5, flags, WPICK("imul"), reg);
         tacc_target_asm_form_bwlq_rm(
             matcher, 0xF6, 6, flags, WPICK("div"), reg);
-        tacc_target_asm_form_bwlq_r(
+        tacc_target_asm_form_bwlq_rm(
             matcher, 0xF6, 7, flags, WPICK("idiv"), reg);
         if (width > 8) {
             tacc_target_asm_form_bwlq_rm_reg(matcher,
