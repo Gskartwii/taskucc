@@ -757,9 +757,12 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
         tacc_target_asm_form_rm_reg(matcher, 0x8A, flags, WPICK("mov"), reg);
         tacc_target_asm_form_reg_rm(matcher, 0x88, flags, WPICK("mov"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x02, flags, WPICK("add"), reg);
-        tacc_target_asm_form_reg_rm(matcher, 0x00, flags, WPICK("add"), reg);
+        tacc_target_asm_form_rm_reg(matcher, 0x12, flags, WPICK("adc"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x10, flags, WPICK("adc"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x2A, flags, WPICK("sub"), reg);
         tacc_target_asm_form_reg_rm(matcher, 0x28, flags, WPICK("sub"), reg);
+        tacc_target_asm_form_rm_reg(matcher, 0x1A, flags, WPICK("sbb"), reg);
+        tacc_target_asm_form_reg_rm(matcher, 0x18, flags, WPICK("sbb"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x32, flags, WPICK("xor"), reg);
         tacc_target_asm_form_reg_rm(matcher, 0x08, flags, WPICK("xor"), reg);
         tacc_target_asm_form_rm_reg(matcher, 0x0A, flags, WPICK("or"), reg);
