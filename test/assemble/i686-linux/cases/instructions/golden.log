@@ -2,10 +2,10 @@
 
 Disassembly of section .text:
 
-<a-0x98>:
-	88 e0                	mov    %ah,%al
-	66 89 c5             	mov    %ax,%bp
-	89 c5                	mov    %eax,%ebp
+<a-0x9e>:
+	8a c4                	mov    %ah,%al
+	66 8b e8             	mov    %ax,%bp
+	8b e8                	mov    %eax,%ebp
 	89 84 24 04 00 00 00 	mov    %eax,0x4(%esp)
 	89 85 08 00 00 00    	mov    %eax,0x8(%ebp)
 	89 84 8d 0c 00 00 00 	mov    %eax,0xc(%ebp,%ecx,4)
@@ -23,12 +23,12 @@ Disassembly of section .text:
 	8b 84 8d 0c 00 00 00 	mov    0xc(%ebp,%ecx,4),%eax
 	8b 84 8d 00 00 00 00 	mov    0x0(%ebp,%ecx,4),%eax
 	8b 84 0d 00 00 00 00 	mov    0x0(%ebp,%ecx,1),%eax
-	b8 00 00 00 00       	mov    $0x0,%eax
-	66 b8 00 00          	mov    $0x0,%ax
-	b0 00                	mov    $0x0,%al
-	b8 01 00 00 00       	mov    $0x1,%eax
-	66 b8 01 00          	mov    $0x1,%ax
-	b0 01                	mov    $0x1,%al
+	c7 c0 00 00 00 00    	mov    $0x0,%eax
+	66 c7 c0 00 00       	mov    $0x0,%ax
+	c6 c0 00             	mov    $0x0,%al
+	c7 c0 01 00 00 00    	mov    $0x1,%eax
+	66 c7 c0 01 00       	mov    $0x1,%ax
+	c6 c0 01             	mov    $0x1,%al
 	c6 00 01             	movb   $0x1,(%eax)
 	c6 80 30 00 00 00 01 	movb   $0x1,0x30(%eax)
 	66 c7 00 01 00       	movw   $0x1,(%eax)
