@@ -89,7 +89,8 @@ static struct tacc_asm_candidate *tacc_asm_candidate_new(void) {
     struct tacc_asm_candidate *cand;
 
     cand = tacc_malloc(sizeof(struct tacc_asm_candidate));
-    cand->actions = tacc_asm_match_action_list_new();
+    cand->match_actions = tacc_asm_match_action_list_new();
+    cand->implicit_actions = tacc_asm_match_action_list_new();
 
     return cand;
 }
@@ -155,8 +156,10 @@ void tacc_asm_match_action_free(struct tacc_asm_match_action *action) {
 }
 
 void tacc_asm_candidate_free(struct tacc_asm_candidate *candidate) {
-    tacc_asm_match_action_list_free(candidate->actions);
-    tacc_free(candidate->actions);
+    tacc_asm_match_action_list_free(candidate->match_actions);
+    tacc_free(candidate->match_actions);
+    tacc_asm_match_action_list_free(candidate->implicit_actions);
+    tacc_free(candidate->implicit_actions);
     tacc_free(candidate);
 }
 
@@ -731,13 +734,23 @@ tacc_asm_try_match(struct tacc_asm_candidate *candidate,
     size_t i;
 
     statement = tacc_asm_statement_new();
-    for (i = 0; i < tacc_asm_match_action_list_len(candidate->actions);
+    for (i = 0; i < tacc_asm_match_action_list_len(candidate->match_actions);
          i = i + 1) {
-        part_match = tacc_asm_match_action_list_get(candidate->actions, i);
+        part_match =
+            tacc_asm_match_action_list_get(candidate->match_actions, i);
         if (!tacc_asm_part_match(statement, part_match->content, iter, state)) {
             tacc_asm_statement_free(statement);
             return NULL;
         }
+    }
+    for (i = 0; i < tacc_asm_match_action_list_len(candidate->implicit_actions);
+         i = i + 1) {
+        part_match =
+            tacc_asm_match_action_list_get(candidate->implicit_actions, i);
+        tacc_assert(
+            ASSERT_ICE,
+            tacc_asm_part_match(statement, part_match->content, iter, state),
+            "implicit asm action failed");
     }
 
     return statement;
@@ -855,7 +868,7 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
                 action->field_name =
                     tacc_asm_strtok_from_template(template, &i);
                 action->extra.str_tok = in_str;
-                tacc_asm_match_action_list_push(cand->actions, action);
+                tacc_asm_match_action_list_push(cand->match_actions, action);
                 continue;
             }
             if (template_ch == 'd') {
@@ -865,7 +878,7 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
                     tacc_asm_strtok_from_template(template, &i);
                 action->kind = ASMACT_SET_IMM32;
                 action->extra.imm32 = in_imm32;
-                tacc_asm_match_action_list_push(cand->actions, action);
+                tacc_asm_match_action_list_push(cand->implicit_actions, action);
                 continue;
             }
             if (template_ch == 'e') {
@@ -875,7 +888,7 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
                     tacc_asm_strtok_from_template(template, &i);
                 action->kind = ASMACT_EXPR_OPTIONAL;
                 action->extra.imm32 = in_imm32;
-                tacc_asm_match_action_list_push(cand->actions, action);
+                tacc_asm_match_action_list_push(cand->match_actions, action);
                 continue;
             }
             if (template_ch == 'E') {
@@ -883,7 +896,7 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
                 action->field_name =
                     tacc_asm_strtok_from_template(template, &i);
                 action->kind = ASMACT_EXPR;
-                tacc_asm_match_action_list_push(cand->actions, action);
+                tacc_asm_match_action_list_push(cand->match_actions, action);
                 continue;
             }
             if (template_ch == 's') {
@@ -892,7 +905,7 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
                 action->kind = ASMACT_STRTOK;
                 action->extra.str_tok = in_str;
                 action->extra_owned = 0;
-                tacc_asm_match_action_list_push(cand->actions, action);
+                tacc_asm_match_action_list_push(cand->match_actions, action);
                 continue;
             }
             if (template_ch == '$') {
@@ -909,12 +922,12 @@ void tacc_asm_vform(struct tacc_asm_matcher *matcher,
         action->kind = ASMACT_STRTOK;
         action->extra.str_tok = tacc_asm_strtok_from_template(template, &i);
         action->extra_owned = 1;
-        tacc_asm_match_action_list_push(cand->actions, action);
+        tacc_asm_match_action_list_push(cand->match_actions, action);
     }
     if (expect_linesep) {
         action = tacc_asm_match_action_new();
         action->kind = ASMACT_EXPECT_LINESEP;
-        tacc_asm_match_action_list_push(cand->actions, action);
+        tacc_asm_match_action_list_push(cand->match_actions, action);
     }
 
     map_entry = tacc_asm_candidates_map_get(matcher->matchers, key);

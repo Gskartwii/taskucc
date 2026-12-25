@@ -80,7 +80,13 @@ struct tacc_asm_candidate {
      * The actions to take, in order. If one of them fails, this candidate is
      * discarded for parsing the current asm statement.
      */
-    struct tacc_asm_match_action_list *actions;
+    struct tacc_asm_match_action_list *match_actions;
+
+    /*
+     * If all match actions succeed, these further actions will be executed to
+     * add identification fields to the parsed action.
+     */
+    struct tacc_asm_match_action_list *implicit_actions;
 };
 
 DECL_DYNARRAY_OVER(tacc_asm_candidate_list,
