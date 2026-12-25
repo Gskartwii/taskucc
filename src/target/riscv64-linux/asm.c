@@ -1012,7 +1012,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fadd.s",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1020,7 +1020,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fadd.d",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(1),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(1),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1028,7 +1028,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fsub.s",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0x4),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0x4),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1036,7 +1036,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fsub.d",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0x5),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0x5),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1044,7 +1044,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fmul.s",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0x8),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0x8),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1052,7 +1052,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fmul.d",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0x9),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0x9),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1060,7 +1060,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fdiv.s",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0xC),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0xC),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1068,7 +1068,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fdiv.d",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0xD),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0xD),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1076,7 +1076,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "feq.s",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 2) | RISCV_FUNCT7(0xC0),
+                  RISCV_OP(0x53, 2) | RISCV_FUNCT7(0x50),
                   "@reg",
                   "@freg",
                   "@freg");
@@ -1084,7 +1084,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "feq.d",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 2) | RISCV_FUNCT7(0xC1),
+                  RISCV_OP(0x53, 2) | RISCV_FUNCT7(0x51),
                   "@reg",
                   "@freg",
                   "@freg");
@@ -1092,7 +1092,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "flt.s",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 1) | RISCV_FUNCT7(0xC0),
+                  RISCV_OP(0x53, 1) | RISCV_FUNCT7(0x50),
                   "@reg",
                   "@freg",
                   "@freg");
@@ -1100,7 +1100,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "flt.d",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 1) | RISCV_FUNCT7(0xC1),
+                  RISCV_OP(0x53, 1) | RISCV_FUNCT7(0x51),
                   "@reg",
                   "@freg",
                   "@freg");
@@ -1108,7 +1108,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fle.s",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0xC0),
+                  RISCV_OP(0x53, 0) | RISCV_FUNCT7(0x50),
                   "@reg",
                   "@freg",
                   "@freg");
@@ -1116,7 +1116,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fle.d",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0xC1),
+                  RISCV_OP(0x53, 0) | RISCV_FUNCT7(0x51),
                   "@reg",
                   "@freg",
                   "@freg");
@@ -1124,7 +1124,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fcvt.s.d",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0x20),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0x20),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1132,7 +1132,7 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fcvt.d.s",
                   "%dkind %dop %?rd, %?rs1, %?rs2",
                   RISCVENC_R,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0x21),
+                  RISCV_OP(0x53, 7) | RISCV_FUNCT7(0x21),
                   "@freg",
                   "@freg",
                   "@freg");
@@ -1211,14 +1211,14 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "fmv.s",
                   "%dkind %dop %?rd, %?rs1",
                   RISCVENC_PSEUDO_FMV,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0x10),
+                  RISCV_OP(0x53, 0) | RISCV_FUNCT7(0x10),
                   "@freg",
                   "@freg");
     tacc_asm_form(matcher,
                   "fmv.d",
                   "%dkind %dop %?rd, %?rs1",
                   RISCVENC_PSEUDO_FMV,
-                  RISCV_OP(0xA3, 0) | RISCV_FUNCT7(0x11),
+                  RISCV_OP(0x53, 0) | RISCV_FUNCT7(0x11),
                   "@freg",
                   "@freg");
     tacc_asm_form(matcher,
