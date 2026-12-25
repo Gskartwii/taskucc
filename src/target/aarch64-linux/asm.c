@@ -20,6 +20,8 @@ enum tacc_target_asm_op {
     ASMOP_MADDSUB,
     ASMOP_SHREG_V,
     ASMOP_DIV,
+    ASMOP_FMOV,
+    ASMOP_FOP,
 };
 
 enum tacc_target_asm_reloc_spec {
@@ -392,16 +394,23 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         memref = tacc_asm_stmt_get_sub(stmt, "mem");
         imm = tacc_target_asm_stmt_get_imm(memref);
         if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_PLAIN) {
-            imm2 = tacc_asm_stmt_get_i32(stmt, "size");
+            if (tacc_asm_stmt_get_i32(stmt, "VR") != 0) {
+                if ((tacc_asm_stmt_get_i32(stmt, "opc") & 2) != 0) {
+                    /* q-sized register */
+                    imm2 = 4;
+                } else {
+                    imm2 = tacc_asm_stmt_get_i32(stmt, "size");
+                }
+            } else {
+                imm2 = tacc_asm_stmt_get_i32(stmt, "size");
+            }
             if (((imm >> 31) != 0) ||
                 ((imm & (((uint32_t) 1 << imm2) - 1)) != 0)) {
                 /* let's use unscaled form instead */
                 op = (tacc_target_asm_check_imm_bounds(imm, 9, 0, 1) << 12);
             } else {
                 op = (1 << 24) |
-                     (tacc_target_asm_check_imm_bounds(
-                          imm, 12, tacc_asm_stmt_get_i32(stmt, "size"), 0)
-                      << 10);
+                     (tacc_target_asm_check_imm_bounds(imm, 12, imm2, 0) << 10);
             }
         } else if (tacc_asm_stmt_get_i32(memref, "kind") == MEMREF_POSTINDEX) {
             op = (1 << 10) | tacc_target_asm_check_imm_bounds(imm, 9, 0, 1);
@@ -531,6 +540,22 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
                 (tacc_target_asm_stmt_get_reg(stmt, "rm") << 16) |
                 (tacc_asm_stmt_get_i32(stmt, "sf") << 31));
         break;
+    case ASMOP_FMOV:
+        tacc_target_asm_out32_le(
+            state,
+            (0x1E << 24) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) | (0x10 << 10) |
+                (0x10 << 17) | (tacc_asm_stmt_get_i32(stmt, "ftype") << 22));
+        break;
+    case ASMOP_FOP:
+        tacc_target_asm_out32_le(
+            state,
+            (0x1E << 24) | (tacc_target_asm_stmt_get_reg(stmt, "rd")) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rn") << 5) |
+                (tacc_asm_stmt_get_i32(stmt, "op") << 10) |
+                (tacc_target_asm_stmt_get_reg(stmt, "rm") << 16) | (1 << 21) |
+                (tacc_asm_stmt_get_i32(stmt, "ftype") << 22));
+        break;
     }
 }
 
@@ -553,12 +578,14 @@ void tacc_target_asm_match_action_free(
     tacc_asm_form(matcher, "@gprsp", "x" str " %dreg", n);   \
     tacc_asm_form(matcher, "@gpr32", "w" str " %dreg", n);   \
     tacc_asm_form(matcher, "@gpr32sp", "w" str " %dreg", n); \
-    tacc_asm_form(matcher, "@qreg", "q" str " %dreg", n)
+    tacc_asm_form(matcher, "@qreg", "q" str " %dreg", n);    \
+    tacc_asm_form(matcher, "@sreg", "s" str " %dreg", n);    \
+    tacc_asm_form(matcher, "@dreg", "d" str " %dreg", n)
 
-#define MK_COND(n, str)                                                     \
-    tacc_asm_form(matcher, "@cond", str " %dcond", n);                      \
-    tacc_asm_form(matcher, "@invcond", str " %dcond", n ^ 1);               \
-    tacc_asm_form(                                                          \
+#define MK_COND(n, str)                                                    \
+    tacc_asm_form(matcher, "@cond", str " %dcond", n);                     \
+    tacc_asm_form(matcher, "@invcond", str " %dcond", n ^ 1);              \
+    tacc_asm_form(                                                         \
         matcher, "b." str, "%dkind %dcond %?imm", ASMOP_BCC, n, "@armimm")
 
 void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
@@ -923,6 +950,24 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32",
                   "@memrefi");
     tacc_asm_form(matcher,
+                  "ldrsh",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  1,
+                  0,
+                  3,
+                  "@gpr",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldrsh",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  1,
+                  0,
+                  2,
+                  "@gpr32",
+                  "@memrefi");
+    tacc_asm_form(matcher,
                   "ldrb",
                   "%dkind %dsize %dVR %dopc %?rt, %?mem",
                   ASMOP_MEM_LDST,
@@ -930,6 +975,79 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   0,
                   1,
                   "@gpr32",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldrsb",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  0,
+                  0,
+                  3,
+                  "@gpr",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldrsb",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  0,
+                  0,
+                  2,
+                  "@gpr32",
+                  "@memrefi");
+
+    tacc_asm_form(matcher,
+                  "str",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  0,
+                  1,
+                  2,
+                  "@qreg",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldr",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  0,
+                  1,
+                  3,
+                  "@qreg",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "str",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  3,
+                  1,
+                  0,
+                  "@dreg",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldr",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  3,
+                  1,
+                  1,
+                  "@dreg",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "str",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  2,
+                  1,
+                  0,
+                  "@sreg",
+                  "@memrefi");
+    tacc_asm_form(matcher,
+                  "ldr",
+                  "%dkind %dsize %dVR %dopc %?rt, %?mem",
+                  ASMOP_MEM_LDST,
+                  2,
+                  1,
+                  1,
+                  "@sreg",
                   "@memrefi");
 
     tacc_asm_form(
@@ -1321,4 +1439,109 @@ void tacc_target_asm_init_matchers(struct tacc_asm_matcher *matcher) {
                   "@gpr32",
                   "@gpr32",
                   "@gpr32");
+
+    tacc_asm_form(matcher,
+                  "fmov",
+                  "%dkind %dftype %?rd, %?rn",
+                  ASMOP_FMOV,
+                  1,
+                  "@dreg",
+                  "@dreg");
+    tacc_asm_form(matcher,
+                  "fmov",
+                  "%dkind %dftype %?rd, %?rn",
+                  ASMOP_FMOV,
+                  0,
+                  "@sreg",
+                  "@sreg");
+    tacc_asm_form(matcher,
+                  "fadd",
+                  "%dkind %dop %dftype %?rd, %?rn, %?rm",
+                  ASMOP_FOP,
+                  0xA,
+                  1,
+                  "@dreg",
+                  "@dreg",
+                  "@dreg");
+    tacc_asm_form(matcher,
+                  "fadd",
+                  "%dkind %dop %dftype %?rd, %?rn, %?rm",
+                  ASMOP_FOP,
+                  0xA,
+                  0,
+                  "@sreg",
+                  "@sreg",
+                  "@sreg");
+    tacc_asm_form(matcher,
+                  "fsub",
+                  "%dkind %dop %dftype %?rd, %?rn, %?rm",
+                  ASMOP_FOP,
+                  0xE,
+                  1,
+                  "@dreg",
+                  "@dreg",
+                  "@dreg");
+    tacc_asm_form(matcher,
+                  "fsub",
+                  "%dkind %dop %dftype %?rd, %?rn, %?rm",
+                  ASMOP_FOP,
+                  0xE,
+                  0,
+                  "@sreg",
+                  "@sreg",
+                  "@sreg");
+    tacc_asm_form(matcher,
+                  "fmul",
+                  "%dkind %dop %dftype %?rd, %?rn, %?rm",
+                  ASMOP_FOP,
+                  0x2,
+                  1,
+                  "@dreg",
+                  "@dreg",
+                  "@dreg");
+    tacc_asm_form(matcher,
+                  "fmul",
+                  "%dkind %dop %dftype %?rd, %?rn, %?rm",
+                  ASMOP_FOP,
+                  0x2,
+                  0,
+                  "@sreg",
+                  "@sreg",
+                  "@sreg");
+    tacc_asm_form(matcher,
+                  "fdiv",
+                  "%dkind %dop %dftype %?rd, %?rn, %?rm",
+                  ASMOP_FOP,
+                  0x6,
+                  1,
+                  "@dreg",
+                  "@dreg",
+                  "@dreg");
+    tacc_asm_form(matcher,
+                  "fdiv",
+                  "%dkind %dop %dftype %?rd, %?rn, %?rm",
+                  ASMOP_FOP,
+                  0x6,
+                  0,
+                  "@sreg",
+                  "@sreg",
+                  "@sreg");
+    tacc_asm_form(matcher,
+                  "fcmp",
+                  "%dkind %dop %dftype %drd %?rn, %?rm",
+                  ASMOP_FOP,
+                  0x8,
+                  1,
+                  0,
+                  "@dreg",
+                  "@dreg");
+    tacc_asm_form(matcher,
+                  "fcmp",
+                  "%dkind %dop %dftype %drd %?rn, %?rm",
+                  ASMOP_FOP,
+                  0x8,
+                  0,
+                  0,
+                  "@sreg",
+                  "@sreg");
 }
