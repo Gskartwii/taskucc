@@ -86,8 +86,6 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
 enum tacc_target_asm_stmt {
     INSTR_MOV_IMM,
     INSTR_SHIFT,
-    INSTR_SHIFT_IMM,
-    INSTR_SET_CC,
     INSTR_MOVAPS,
 
     INSTR_SIMPLE,
@@ -655,14 +653,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
             rex_init,
             state);
         break;
-    case INSTR_SHIFT_IMM:
-        tacc_target_asm_emit_modrm_rm(
-            0xC0 | op_mask,
-            (uint8_t) (tacc_asm_stmt_get_i32(stmt, "reg")),
-            tacc_asm_stmt_get_sub(stmt, "rm"),
-            rex_init,
-            state);
-        break;
     default:
         tacc_assert(ASSERT_ICE, 0, "I don't know this instruction...");
         break;
@@ -1102,54 +1092,62 @@ static void tacc_target_asm_produce_shifts(struct tacc_asm_matcher *matcher,
 
     tacc_asm_form(matcher,
                   key_b,
-                  "%dkind %dreg $ %Eimm, %?rm",
-                  INSTR_SHIFT_IMM | INSTRFLAG_ALT | INSTRFLAG_IMM8,
+                  "%dkind %dopcode %dreg $ %Eimm, %?rm",
+                  INSTR_MODRM | INSTRFLAG_ALT | INSTRFLAG_IMM8,
+                  0xC0,
                   reg_op,
                   "@sib");
     tacc_target_asm_form_2(matcher,
                            key_b,
                            key,
-                           "%dkind %dreg $ %Eimm, %?rm",
-                           INSTR_SHIFT_IMM | INSTRFLAG_ALT | INSTRFLAG_IMM8,
+                           "%dkind %dopcode %dreg $ %Eimm, %?rm",
+                           INSTR_MODRM | INSTRFLAG_ALT | INSTRFLAG_IMM8,
+                           0xC0,
                            reg_op,
                            "@reg8");
     tacc_asm_form(matcher,
                   key_w,
-                  "%dkind %dreg $ %Eimm, %?rm",
-                  INSTR_SHIFT_IMM | INSTRFLAG_66 | INSTRFLAG_IMM8,
+                  "%dkind %dopcode %dreg $ %Eimm, %?rm",
+                  INSTR_MODRM | INSTRFLAG_66 | INSTRFLAG_IMM8,
+                  0xC1,
                   reg_op,
                   "@sib");
     tacc_target_asm_form_2(matcher,
                            key_w,
                            key,
-                           "%dkind %dreg $ %Eimm, %?rm",
-                           INSTR_SHIFT_IMM | INSTRFLAG_66 | INSTRFLAG_IMM8,
+                           "%dkind %dopcode %dreg $ %Eimm, %?rm",
+                           INSTR_MODRM | INSTRFLAG_66 | INSTRFLAG_IMM8,
+                           0xC1,
                            reg_op,
                            "@reg16");
     tacc_asm_form(matcher,
                   key_l,
-                  "%dkind %dreg $ %Eimm, %?rm",
-                  INSTR_SHIFT_IMM | INSTRFLAG_IMM8,
+                  "%dkind %dopcode %dreg $ %Eimm, %?rm",
+                  INSTR_MODRM | INSTRFLAG_IMM8,
+                  0xC1,
                   reg_op,
                   "@sib");
     tacc_target_asm_form_2(matcher,
                            key_l,
                            key,
-                           "%dkind %dreg $ %Eimm, %?rm",
-                           INSTR_SHIFT_IMM | INSTRFLAG_IMM8,
+                           "%dkind %dopcode %dreg $ %Eimm, %?rm",
+                           INSTR_MODRM | INSTRFLAG_IMM8,
+                           0xC1,
                            reg_op,
                            "@reg32");
     tacc_asm_form(matcher,
                   key_q,
-                  "%dkind %dreg $ %Eimm, %?rm",
-                  INSTR_SHIFT_IMM | INSTRFLAG_REXW | INSTRFLAG_IMM8,
+                  "%dkind %dopcode %dreg $ %Eimm, %?rm",
+                  INSTR_MODRM | INSTRFLAG_REXW | INSTRFLAG_IMM8,
+                  0xC1,
                   reg_op,
                   "@sib");
     tacc_target_asm_form_2(matcher,
                            key_q,
                            key,
-                           "%dkind %dreg $ %Eimm, %?rm",
-                           INSTR_SHIFT_IMM | INSTRFLAG_REXW | INSTRFLAG_IMM8,
+                           "%dkind %dopcode %dreg $ %Eimm, %?rm",
+                           INSTR_MODRM | INSTRFLAG_REXW | INSTRFLAG_IMM8,
+                           0xC1,
                            reg_op,
                            "@reg64");
 }
