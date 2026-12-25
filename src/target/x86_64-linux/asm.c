@@ -85,7 +85,6 @@ static void tacc_target_asm_out16_le(struct tacc_asm_state *state,
 
 enum tacc_target_asm_stmt {
     INSTR_MOV_IMM,
-    INSTR_SHIFT,
 
     INSTR_SIMPLE,
     INSTR_MODRM,
@@ -636,14 +635,6 @@ void tacc_target_asm_process_statement(struct tacc_asm_statement *stmt,
         tacc_target_asm_out_multiop(
             state, tacc_asm_stmt_get_i32(stmt, "opcode") | op_mask);
         break;
-    case INSTR_SHIFT:
-        tacc_target_asm_emit_modrm_rm(
-            0xD2 | op_mask,
-            (uint8_t) (tacc_asm_stmt_get_i32(stmt, "reg")),
-            tacc_asm_stmt_get_sub(stmt, "rm"),
-            rex_init,
-            state);
-        break;
     default:
         tacc_assert(ASSERT_ICE, 0, "I don't know this instruction...");
         break;
@@ -1030,54 +1021,62 @@ static void tacc_target_asm_produce_shifts(struct tacc_asm_matcher *matcher,
                                            const char *key_q) {
     tacc_asm_form(matcher,
                   key_b,
-                  "%dkind %dreg %% cl, %?rm",
-                  INSTR_SHIFT | INSTRFLAG_ALT,
+                  "%dkind %dopcode %dreg %% cl, %?rm",
+                  INSTR_MODRM | INSTRFLAG_ALT,
+                  0xD2,
                   reg_op,
                   "@sib");
     tacc_target_asm_form_2(matcher,
                            key_b,
                            key,
-                           "%dkind %dreg %% cl, %?rm",
-                           INSTR_SHIFT | INSTRFLAG_ALT,
+                           "%dkind %dopcode %dreg %% cl, %?rm",
+                           INSTR_MODRM | INSTRFLAG_ALT,
+                           0xD2,
                            reg_op,
                            "@reg8");
     tacc_asm_form(matcher,
                   key_w,
-                  "%dkind %dreg %% cl, %?rm",
-                  INSTR_SHIFT | INSTRFLAG_66,
+                  "%dkind %dopcode %dreg %% cl, %?rm",
+                  INSTR_MODRM | INSTRFLAG_66,
+                  0xD3,
                   reg_op,
                   "@sib");
     tacc_target_asm_form_2(matcher,
                            key_w,
                            key,
-                           "%dkind %dreg %% cl, %?rm",
-                           INSTR_SHIFT | INSTRFLAG_66,
+                           "%dkind %dopcode %dreg %% cl, %?rm",
+                           INSTR_MODRM | INSTRFLAG_66,
+                           0xD3,
                            reg_op,
                            "@reg16");
     tacc_asm_form(matcher,
                   key_l,
-                  "%dkind %dreg %% cl, %?rm",
-                  INSTR_SHIFT,
+                  "%dkind %dopcode %dreg %% cl, %?rm",
+                  INSTR_MODRM,
+                  0xD3,
                   reg_op,
                   "@sib");
     tacc_target_asm_form_2(matcher,
                            key_l,
                            key,
-                           "%dkind %dreg %% cl, %?rm",
-                           INSTR_SHIFT,
+                           "%dkind %dopcode %dreg %% cl, %?rm",
+                           INSTR_MODRM,
+                           0xD3,
                            reg_op,
                            "@reg32");
     tacc_asm_form(matcher,
                   key_q,
-                  "%dkind %dreg %% cl, %?rm",
-                  INSTR_SHIFT | INSTRFLAG_REXW,
+                  "%dkind %dopcode %dreg %% cl, %?rm",
+                  INSTR_MODRM | INSTRFLAG_REXW,
+                  0xD3,
                   reg_op,
                   "@sib");
     tacc_target_asm_form_2(matcher,
                            key_q,
                            key,
-                           "%dkind %dreg %% cl, %?rm",
-                           INSTR_SHIFT | INSTRFLAG_REXW,
+                           "%dkind %dopcode %dreg %% cl, %?rm",
+                           INSTR_MODRM | INSTRFLAG_REXW,
+                           0xD3,
                            reg_op,
                            "@reg64");
 
