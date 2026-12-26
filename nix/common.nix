@@ -17,6 +17,7 @@ in {
     "soft_u128.c"
     "soft_float.c"
     "global_object.c"
+    "namespaces.c"
     "machine.c"
     "initializer.c"
     "type.c"

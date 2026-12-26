@@ -208,19 +208,14 @@ static void tacc_compile_ast(struct tacc_string_list *names,
     struct tacc_compiler compiler;
     size_t i;
 
+    compiler.namespaces = tacc_ns_new();
+    compiler.namespaces->target = target;
+    compiler.namespaces->names = names;
     compiler.target = target;
-    compiler.basic_types = tacc_type_list_new();
-    compiler.named_types = tacc_type_list_new();
-    compiler.anonymous_types = tacc_type_list_new();
-    compiler.builtin_types = tacc_type_list_new();
-    compiler.global_objects = tacc_global_object_map_new(4096);
     compiler.maybe_tentative_globals = tacc_global_object_list_new();
-    compiler.names = names;
-    compiler.predef_names = tacc_string_list_new();
     compiler.local_obj_index = 0;
-    compiler.typedefs = tacc_type_map_new(4096);
     compiler.out_file = out_file;
-    tacc_gen_basic_types(target, compiler.basic_types);
+    tacc_gen_basic_types(target, compiler.namespaces->basic_types);
 
     tacc_compile_prelude(&compiler);
     for (i = 0; i < tacc_decl_list_len(ast->declarations); i = i + 1) {
@@ -229,26 +224,12 @@ static void tacc_compile_ast(struct tacc_string_list *names,
     }
     tacc_compile_coda(&compiler);
 
-    tacc_global_object_map_free(compiler.global_objects);
-
     /* do not use tacc_global_object_list_free here */
     tacc_dynarray_free(compiler.maybe_tentative_globals->list);
 
-    tacc_dynarray_free(compiler.builtin_types->list);
+    tacc_ns_free(compiler.namespaces);
 
-    tacc_type_list_free(compiler.basic_types);
-    tacc_type_list_free(compiler.named_types);
-    tacc_type_list_free(compiler.anonymous_types);
-    tacc_type_map_free(compiler.typedefs);
-    tacc_string_list_free(compiler.predef_names);
-    tacc_free(compiler.global_objects);
     tacc_free(compiler.maybe_tentative_globals);
-    tacc_free(compiler.anonymous_types);
-    tacc_free(compiler.typedefs);
-    tacc_free(compiler.basic_types);
-    tacc_free(compiler.named_types);
-    tacc_free(compiler.builtin_types);
-    tacc_free(compiler.predef_names);
     if (compiler.out_file != stdout) {
         fclose(compiler.out_file);
     }

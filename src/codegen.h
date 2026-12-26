@@ -439,4 +439,11 @@ int tacc_cg_new_label(struct tacc_cg_state *state);
 /* Get a borrowed pointer to the name of this function. */
 char *tacc_cg_func_name_as_str(struct tacc_cg_state *state);
 
+/* Get a primitive type given its kind, as in tacc_get_basic_type. */
+struct tacc_type *tacc_cg_basic_type(struct tacc_cg_state *state,
+                                     enum tacc_type_kind kind);
+/* Get a borrowed pointer to an interned string. */
+struct tacc_string *tacc_cg_get_name(struct tacc_cg_state *state,
+                                     uint32_t name_ref);
+
 #endif

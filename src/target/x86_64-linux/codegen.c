@@ -4,6 +4,7 @@
 #include "expr.h"
 #include "global_object.h"
 #include "machine.h"
+#include "namespaces.h"
 #include "target/codegen.h"
 #include "target/target.h"
 #include "target/x86_64-linux/registers.h"
@@ -609,7 +610,7 @@ void tacc_target_cg_addrof_obj(struct tacc_cg_state *state,
 
     reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE);
     reg_name = tacc_target_register_as_64(reg);
-    symbol_name = tacc_compile_get_name(state->compiler, object->name_ref);
+    symbol_name = tacc_get_name(state->compiler->namespaces, object->name_ref);
     tacc_cg_output(state,
                    "\n\t movabsq $%s, %s",
                    tacc_dynstring_as_str(symbol_name),
@@ -721,9 +722,7 @@ void tacc_target_cg_normalize_retval(struct tacc_cg_state *state,
         offset = tacc_cg_alloc_scratch(state, 16, 4);
         tacc_cg_output(state, "\n\t fstpt %d(%%rbp)", offset);
         tacc_cg_push_scratch(
-            state,
-            offset,
-            tacc_get_basic_type(state->compiler->basic_types, TYK_LONGDOUBLE));
+            state, offset, tacc_cg_basic_type(state, TYK_LONGDOUBLE));
         tacc_cg_convert_top(state, return_ty);
         break;
     default:
@@ -1075,9 +1074,7 @@ void tacc_target_cg_float(struct tacc_cg_state *state, int index) {
     tacc_cg_output(state, "\n\t fstpt %d(%%rbp)", offset);
 
     tacc_cg_push_scratch(
-        state,
-        offset,
-        tacc_get_basic_type(state->compiler->basic_types, TYK_LONGDOUBLE));
+        state, offset, tacc_cg_basic_type(state, TYK_LONGDOUBLE));
 }
 
 void tacc_target_cg_string(struct tacc_cg_state *state,
@@ -1547,7 +1544,8 @@ uint32_t tacc_target_cg_branch_if_true_saving_reg(struct tacc_cg_state *state,
     return b_reg;
 }
 
-struct tacc_type *tacc_target_new_va_list_type(struct tacc_compiler *compiler) {
+struct tacc_type *
+tacc_target_new_va_list_type(struct tacc_namespaces *namespaces) {
     struct tacc_type *base_type;
     struct tacc_type *ty;
     struct tacc_type *void_ptr;
@@ -1555,7 +1553,7 @@ struct tacc_type *tacc_target_new_va_list_type(struct tacc_compiler *compiler) {
     struct tacc_field *field;
 
     base_type = tacc_type_new();
-    tacc_type_list_push(compiler->anonymous_types, base_type);
+    tacc_type_list_push(namespaces->anonymous_types, base_type);
     base_type->kind = TYK_STRUCT;
     base_type->extra.structure = tacc_struct_type_new();
     base_type->extra.structure->alignment_p2 = 3;
@@ -1563,8 +1561,8 @@ struct tacc_type *tacc_target_new_va_list_type(struct tacc_compiler *compiler) {
     fields = base_type->extra.structure->fields;
 
     void_ptr = tacc_type_to_pointer(
-        compiler->target->pointer_ty,
-        tacc_get_basic_type(compiler->basic_types, TYK_VOID),
+        namespaces->target->pointer_ty,
+        tacc_get_basic_type(namespaces->basic_types, TYK_VOID),
         1);
 
     field = tacc_field_new();
@@ -1572,7 +1570,7 @@ struct tacc_type *tacc_target_new_va_list_type(struct tacc_compiler *compiler) {
     field->owned_name = 1;
     tacc_dynstring_concat(field->name, "gp_offset");
     field->offset = 0;
-    field->type = tacc_get_basic_type(compiler->basic_types, TYK_UINT);
+    field->type = tacc_get_basic_type(namespaces->basic_types, TYK_UINT);
     tacc_field_list_push(fields, field);
 
     field = tacc_field_new();
@@ -1580,7 +1578,7 @@ struct tacc_type *tacc_target_new_va_list_type(struct tacc_compiler *compiler) {
     field->owned_name = 1;
     tacc_dynstring_concat(field->name, "fp_offset");
     field->offset = 4;
-    field->type = tacc_get_basic_type(compiler->basic_types, TYK_UINT);
+    field->type = tacc_get_basic_type(namespaces->basic_types, TYK_UINT);
     tacc_field_list_push(fields, field);
 
     field = tacc_field_new();

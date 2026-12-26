@@ -79,6 +79,7 @@
     "soft_float.h"
     "type.h"
     "global_object.h"
+    "namespaces.h"
     "machine.h"
     "initializer.h"
     "expr.h"

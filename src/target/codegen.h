@@ -284,7 +284,8 @@ void tacc_target_cg_emit_named_label(struct tacc_cg_state *state,
                                      struct tacc_string *name);
 
 /* Construct the ABI-specific va_list type. */
-struct tacc_type *tacc_target_new_va_list_type(struct tacc_compiler *compiler);
+struct tacc_type *
+tacc_target_new_va_list_type(struct tacc_namespaces *namespaces);
 /*
  * Emit code to implement __builtin_va_start(ap). A pointer to ap is stored at
  * the top of vstack, and it is consumed by this function.

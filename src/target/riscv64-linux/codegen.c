@@ -493,7 +493,7 @@ void tacc_target_cg_addrof_obj(struct tacc_cg_state *state,
 
     reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE);
     reg_name = tacc_target_register_as_64(reg);
-    symbol_name = tacc_compile_get_name(state->compiler, object->name_ref);
+    symbol_name = tacc_get_name(state->compiler->namespaces, object->name_ref);
     tacc_cg_output(state,
                    "\n\t lui %s, %%hi(%s)",
                    reg_name,
@@ -781,9 +781,7 @@ void tacc_target_cg_normalize_retval(struct tacc_cg_state *state,
                    "\n\t sd %s, 8(t6)",
                    tacc_target_register_as_64(itf->retval_reg_2));
     tacc_cg_push_scratch(
-        state,
-        offset,
-        tacc_get_basic_type(state->compiler->basic_types, TYK_LONGDOUBLE));
+        state, offset, tacc_cg_basic_type(state, TYK_LONGDOUBLE));
     tacc_cg_convert_top(state, return_ty);
 }
 
@@ -1027,9 +1025,7 @@ void tacc_target_cg_float(struct tacc_cg_state *state, int index) {
         state, "\n\t sd %s, 8(t6)", tacc_target_register_as_64(scratch_reg));
 
     tacc_cg_push_scratch(
-        state,
-        offset,
-        tacc_get_basic_type(state->compiler->basic_types, TYK_LONGDOUBLE));
+        state, offset, tacc_cg_basic_type(state, TYK_LONGDOUBLE));
 }
 
 void tacc_target_cg_string(struct tacc_cg_state *state,
@@ -1506,10 +1502,11 @@ uint32_t tacc_target_cg_branch_if_true_saving_reg(struct tacc_cg_state *state,
     return b_reg;
 }
 
-struct tacc_type *tacc_target_new_va_list_type(struct tacc_compiler *compiler) {
+struct tacc_type *
+tacc_target_new_va_list_type(struct tacc_namespaces *namespaces) {
     return tacc_type_to_pointer(
-        compiler->target->pointer_ty,
-        tacc_get_basic_type(compiler->basic_types, TYK_CHAR),
+        namespaces->target->pointer_ty,
+        tacc_get_basic_type(namespaces->basic_types, TYK_CHAR),
         1);
 }
 
