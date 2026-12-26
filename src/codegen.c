@@ -898,6 +898,115 @@ tacc_cg_assi_to_binop(enum tacc_expr_kind assi_binop) {
     }
 }
 
+static void tacc_cg_slot_scratchify(struct tacc_cg_state *state,
+                                    struct tacc_slot *slot,
+                                    int offset);
+
+static void tacc_cg_conditional_expr(struct tacc_cg_state *state,
+                                     struct tacc_expr *expr) {
+    int label_right;
+    int label_fixup_left;
+    int label_fixup_right;
+    int label_end;
+    int scratch_alloc;
+    struct tacc_slot *left_slot;
+    struct tacc_slot *right_slot;
+    struct tacc_type *target_type;
+    enum tacc_conversion_kind conv_kind;
+
+    tacc_cg_compile_expr(state, expr->op1);
+    tacc_cg_const_sint(state, 0);
+    tacc_cg_binop(state, EX_NE);
+    label_right = tacc_target_cg_branch_if_false(state, 0);
+
+    /* compile left op */
+    tacc_cg_compile_expr(state, expr->op2);
+    left_slot = tacc_slot_list_pop(state->stack);
+    label_fixup_left = tacc_target_cg_branch(state, 0);
+
+    /* compile right op */
+    tacc_target_cg_emit_label(state, label_right);
+    tacc_cg_compile_expr(state, expr->op3);
+    right_slot = tacc_slot_list_pop(state->stack);
+    label_fixup_right = tacc_target_cg_branch(state, 0);
+
+    label_end = tacc_cg_new_label(state);
+
+    if (tacc_type_is_compatible(left_slot->ty, right_slot->ty)) {
+        target_type = left_slot->ty;
+        conv_kind = CONV_NONE;
+    } else if (tacc_type_is_arithmetic(left_slot->ty) &&
+               tacc_type_is_arithmetic(right_slot->ty)) {
+        target_type =
+            tacc_get_basic_type(state->compiler->basic_types,
+                                tacc_type_usual_arithmetic_conversions(
+                                    &conv_kind,
+                                    left_slot->ty,
+                                    right_slot->ty,
+                                    state->compiler->basic_types));
+    } else if (left_slot->ty->kind == TYK_PTR) {
+        if (tacc_type_is_ptr_to(right_slot->ty, TYK_VOID)) {
+            conv_kind = CONV_LEFT;
+            target_type = right_slot->ty;
+        } else if (tacc_type_is_ptr_to(left_slot->ty, TYK_VOID) &&
+                   right_slot->ty->kind == TYK_PTR) {
+            conv_kind = CONV_RIGHT;
+            target_type = left_slot->ty;
+        } else if (tacc_type_is_integral(right_slot->ty)) {
+            conv_kind = CONV_RIGHT;
+            target_type = left_slot->ty;
+        } else {
+            tacc_assert(ASSERT_DIAG, 0, "bad types in conditional expression");
+        }
+    } else {
+        tacc_assert(ASSERT_DIAG,
+                    right_slot->ty->kind == TYK_PTR,
+                    "bad types in conditional expression");
+        if (tacc_type_is_integral(left_slot->ty)) {
+            conv_kind = CONV_LEFT;
+            target_type = right_slot->ty;
+        } else {
+            tacc_assert(ASSERT_DIAG, 0, "bad types in conditional expression");
+        }
+    }
+    if (target_type->kind == TYK_VOID) {
+        tacc_target_cg_emit_label(state, label_fixup_left);
+        tacc_target_cg_emit_label(state, label_fixup_right);
+        tacc_target_cg_emit_label(state, label_end);
+        tacc_slot_free(left_slot);
+        tacc_slot_free(right_slot);
+        return;
+    }
+
+    /* create a common area in which the left or right operand can be stored */
+    scratch_alloc = tacc_cg_alloc_scratch(state,
+                                          tacc_type_size(target_type),
+                                          tacc_type_alignment_p2(target_type));
+
+    /* fixup left op */
+    tacc_target_cg_emit_label(state, label_fixup_left);
+    tacc_slot_list_push(state->stack, left_slot);
+    if (conv_kind == CONV_LEFT || conv_kind == CONV_BOTH) {
+        tacc_cg_convert_top(state, target_type);
+    }
+    tacc_cg_slot_scratchify(state, tacc_cg_get_top(state), scratch_alloc);
+    tacc_cg_pop(state);
+    tacc_target_cg_branch(state, label_end);
+
+    /* fixup right op */
+    tacc_target_cg_emit_label(state, label_fixup_right);
+    tacc_slot_list_push(state->stack, right_slot);
+    if (conv_kind == CONV_RIGHT || conv_kind == CONV_BOTH) {
+        tacc_cg_convert_top(state, target_type);
+    }
+    tacc_cg_slot_scratchify(state, tacc_cg_get_top(state), scratch_alloc);
+    tacc_cg_pop(state);
+
+    /* reconcile. a "phi" of sorts. */
+    tacc_target_cg_emit_label(state, label_end);
+    tacc_cg_push_scratch(state, scratch_alloc, target_type);
+}
+
 static void tacc_cg_compile_expr(struct tacc_cg_state *state,
                                  struct tacc_expr *expr) {
     struct tacc_val *val;
@@ -1201,9 +1310,12 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         tacc_cg_compile_assign(state);
         break;
 
+    case EX_SELECT:
+        tacc_cg_conditional_expr(state, expr);
+        break;
+
     case EX_UNINIT:
     case EX_SIZEOF:
-    case EX_SELECT:
     case EX_COMPOUND_LIT:
         tacc_assert(ASSERT_TODO, 0, "unsupported expression in codegen");
         break;
@@ -1444,10 +1556,6 @@ static struct tacc_cg_switch_case *tacc_cg_switch_case_new(void) {
 
     return sw_case;
 }
-
-static void tacc_cg_slot_scratchify(struct tacc_cg_state *state,
-                                    struct tacc_slot *slot,
-                                    int offset);
 
 static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
                                  struct tacc_statement *statement) {

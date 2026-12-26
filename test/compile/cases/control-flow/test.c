@@ -47,3 +47,17 @@ int controlflow_for(int control) {
 
     return ret;
 }
+
+int conditional_expr(int control) { return control ? 123 : 456; }
+float conditional_expr_f(int control) { return control ? 234.0f : 567.0f; }
+long double conditional_expr_l(int control) {
+    return control ? 345.0l : 678.0l;
+}
+int conditional_expr_void(int control) {
+    int ret;
+
+    ret = 0;
+    control ? (ret = 456) : (ret = 789);
+
+    return ret;
+}
