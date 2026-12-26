@@ -741,7 +741,7 @@ struct tacc_val *tacc_const_eval(struct tacc_namespaces *namespaces,
     struct tacc_eval_context ctx;
 
     ctx.basic_types = namespaces->basic_types;
-    ctx.global_objects = namespaces->global_objects;
+    ctx.namespaces = namespaces;
     ctx.target = namespaces->target;
 
     return tacc_expr_const_eval(expr, &ctx);

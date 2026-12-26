@@ -183,7 +183,7 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
     tacc_bool is_integral;
 
     ctx.basic_types = compiler->namespaces->basic_types;
-    ctx.global_objects = compiler->namespaces->global_objects;
+    ctx.namespaces = compiler->namespaces;
     ctx.target = compiler->target;
 
     /* may update for_type to turn it from incomplete to complete array */

@@ -51,8 +51,12 @@ struct tacc_eval_context {
     struct tacc_target *target;
     /* Primitive types. Borrowed. */
     struct tacc_type_list *basic_types;
-    /* Enumerators and objects with static storage duration. Borrowed. */
-    struct tacc_global_object_map *global_objects;
+    /*
+     * Data about names and types which might be referred to, or even created,
+     * by the evaluated object. NULL if the expression is being evaluated in a
+     * preprocessor context.
+     */
+    struct tacc_namespaces *namespaces;
 };
 
 struct tacc_val *tacc_val_new(void);

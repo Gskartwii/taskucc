@@ -1810,7 +1810,7 @@ static struct tacc_val *tacc_pp_const_eval(struct tacc_tok_iter *iter,
 
     ctx.basic_types = iter->state->basic_types;
     ctx.target = iter->state->target;
-    ctx.global_objects = NULL;
+    ctx.namespaces = NULL;
 
     return tacc_expr_const_eval(expr, &ctx);
 }

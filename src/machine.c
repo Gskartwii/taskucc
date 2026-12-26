@@ -1,5 +1,6 @@
 #include "machine.h"
 #include "global_object.h"
+#include "namespaces.h"
 #include "soft_u64.h"
 #include "type.h"
 #include <string.h>
@@ -362,7 +363,7 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
     struct tacc_val *l_result;
     struct tacc_val *r_result;
     struct tacc_val *result;
-    struct tacc_global_object_map_entry *obj_entry;
+    struct tacc_global_object *obj;
     struct tacc_type *sint_ty;
 
     sint_ty = tacc_get_basic_type(ctx->basic_types, TYK_SINT);
@@ -398,22 +399,20 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
 
         return l_result;
     case EX_IDENT:
-        if (ctx->global_objects == NULL) {
+        if (ctx->namespaces == NULL) {
             break;
         }
-        obj_entry = tacc_global_object_map_get(ctx->global_objects,
-                                               expr->extra.name_ref);
-        if (obj_entry == NULL) {
+        obj = tacc_ns_resolve_global(ctx->namespaces, expr->extra.name_ref);
+        if (obj == NULL) {
             break;
         }
-        if (!obj_entry->content->is_enumerator) {
+        if (!obj->is_enumerator) {
             break;
         }
         l_result = tacc_val_new();
         l_result->type = sint_ty;
         l_result->value.int_value = tacc_u64_new();
-        tacc_u64_copy(l_result->value.int_value,
-                      obj_entry->content->extra.enumerator_value);
+        tacc_u64_copy(l_result->value.int_value, obj->extra.enumerator_value);
         return l_result;
     case EX_ADD:
         l_result = tacc_expr_const_eval(expr->op1, ctx);
