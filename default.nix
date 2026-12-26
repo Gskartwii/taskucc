@@ -27,6 +27,10 @@ in (pkgsBase.extend (final: prev:
         stdenv = pkgsStatic.stdenv;
         srcFiles = common.src;
       };
+      tinycc-tasku = callPackage ./nix/tinycc.nix {
+        stdenv = pkgsStatic.stdenv;
+        srcFiles = common.src;
+      };
       common = callPackage ./nix/common.nix {};
       tasku-both = symlinkJoin {
         name = "tasku";
