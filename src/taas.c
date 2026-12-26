@@ -655,6 +655,7 @@ tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
                               struct tacc_asm_match_action *action,
                               struct tacc_file_iter *iter,
                               struct tacc_asm_state *state) {
+    struct tacc_asm_statement *sub_form;
     struct tacc_asm_statement_part *part;
     struct tacc_asm_symbol *symbol;
     char *end;
@@ -699,15 +700,14 @@ tacc_bool tacc_asm_part_match(struct tacc_asm_statement *stmt,
         part->extra.imm32 = action->extra.imm32;
         break;
     case ASMACT_SUB_FORM:
+        sub_form = tacc_asm_match(iter, action->extra.str_tok, state);
+        if (sub_form == NULL) {
+            return 0;
+        }
         part = tacc_asm_statement_part_new();
         part->part_name = action->field_name;
         part->kind = ASMPART_SUB_ELEMENT;
-        part->extra.sub_element =
-            tacc_asm_match(iter, action->extra.str_tok, state);
-        if (part->extra.sub_element == NULL) {
-            tacc_free(part);
-            return 0;
-        }
+        part->extra.sub_element = sub_form;
         break;
     case ASMACT_EXPECT_LINESEP:
         tacc_file_iter_eat_ws_no_newlines(iter);
