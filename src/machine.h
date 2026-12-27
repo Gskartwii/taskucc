@@ -101,5 +101,28 @@ struct tacc_val *tacc_val_zero(struct tacc_type *ty);
  */
 struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
                                       struct tacc_eval_context *ctx);
+/*
+ * Check the result type from evaluating an expression with operands of the
+ * given types. Operands that don't exist are set to NULL.
+ *
+ * This function does NOT recurse into the operands of the expression. It may,
+ * however, evaluate and spawn the types named in the outermost level of the
+ * expression.
+ */
+struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
+                                        struct tacc_type *op1_type,
+                                        struct tacc_type *op2_type,
+                                        struct tacc_type *op3_type,
+                                        struct tacc_eval_context *ctx);
+
+/*
+ * Compute the result type from evaluating an expression.
+ *
+ * This function recurses into the operands. The whole expression AST is
+ * evaluated for the types it contains, including types that are not strictly
+ * necessary to deduce the result type. This is for diagnostic purposes.
+ */
+struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
+                                    struct tacc_eval_context *ctx);
 
 #endif

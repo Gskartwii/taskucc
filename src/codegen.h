@@ -204,6 +204,9 @@ struct tacc_cg_state {
 
     /* Whether code should be currently emitted into prelude_buffer. */
     tacc_bool in_prelude;
+
+    /* The context in which to evaluate constant expressions and types. */
+    struct tacc_eval_context *eval_ctx;
 };
 
 struct tacc_cg_state *tacc_cg_state_new(struct tacc_compiler *compiler);
