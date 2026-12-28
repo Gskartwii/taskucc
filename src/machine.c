@@ -1258,15 +1258,22 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
     size_t i;
     size_t j;
     size_t bit_offset;
+    tacc_bool seen_flex_array;
 
     ty = tacc_struct_type_new();
     bit_offset = 0;
+    seen_flex_array = 0;
     for (i = 0; i < tacc_struct_decl_list_len(struct_fields); i = i + 1) {
         entry = tacc_struct_decl_list_get(struct_fields, i);
         base_ty = tacc_eval_type(ctx, entry->content->base_type);
         for (j = 0;
              j < tacc_struct_declarator_list_len(entry->content->declarators);
              j = j + 1) {
+            tacc_assert(
+                ASSERT_DIAG,
+                !seen_flex_array,
+                "flexible array member followed by further declarators");
+
             declarator_entry =
                 tacc_struct_declarator_list_get(entry->content->declarators, j);
 
@@ -1291,7 +1298,14 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
                     field->offset = bit_offset >> ((unsigned) 3);
                     tacc_struct_push_field(ty, field);
                 }
-                bit_offset = bit_offset + (tacc_type_size(adjusted_ty) << 3);
+
+                if (adjusted_ty->kind == TYK_INCOMPLETE_ARRAY) {
+                    /* and yes, the field type remains as incomplete array */
+                    seen_flex_array = 1;
+                } else {
+                    bit_offset =
+                        bit_offset + (tacc_type_size(adjusted_ty) << 3);
+                }
                 continue;
             } else {
                 tacc_assert(ASSERT_TODO, 0, "evaluate bitfields in structures");
