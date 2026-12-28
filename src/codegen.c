@@ -1232,16 +1232,15 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_LSH_ASSI:
     case EX_RSH_ASSI:
         tacc_cg_compile_expr(state, expr->op1, 0);
+        ty = tacc_cg_top_type(state);
         tacc_cg_dup(state);
         tacc_cg_rval_implicit_conversions(state);
         tacc_cg_compile_expr(state, expr->op2, 1);
-        tacc_cg_binop(state,
-                      expr->kind,
-                      tacc_eval_result_type(expr,
-                                            tacc_cg_over_type(state),
-                                            tacc_cg_top_type(state),
-                                            NULL,
-                                            state->eval_ctx));
+        tacc_cg_binop(
+            state,
+            expr->kind,
+            tacc_eval_result_type(
+                expr, ty, tacc_cg_top_type(state), NULL, state->eval_ctx));
         tacc_cg_dup(state);
         tacc_cg_rot(state);
         tacc_cg_swap(state);
@@ -1251,10 +1250,10 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_INCR_PRE:
     case EX_DECR_PRE:
         tacc_cg_compile_expr(state, expr->op1, 0);
-        tacc_cg_dup(state);
-        tacc_cg_rval_implicit_conversions(state);
         ty = tacc_eval_result_type(
             expr, tacc_cg_top_type(state), NULL, NULL, state->eval_ctx);
+        tacc_cg_dup(state);
+        tacc_cg_rval_implicit_conversions(state);
         tacc_cg_const_sint(state, 1);
         tacc_cg_binop(state, expr->kind, ty);
         tacc_cg_dup(state);
@@ -1266,10 +1265,10 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_INCR_POST:
     case EX_DECR_POST:
         tacc_cg_compile_expr(state, expr->op1, 0);
-        tacc_cg_dup(state);
-        tacc_cg_rval_implicit_conversions(state);
         ty = tacc_eval_result_type(
             expr, tacc_cg_top_type(state), NULL, NULL, state->eval_ctx);
+        tacc_cg_dup(state);
+        tacc_cg_rval_implicit_conversions(state);
         tacc_cg_dup(state);
         tacc_cg_const_sint(state, 1);
         tacc_cg_binop(state, expr->kind, ty);
