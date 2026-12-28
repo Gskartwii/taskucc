@@ -872,6 +872,7 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
     struct tacc_val *result;
     struct tacc_global_object *obj;
     struct tacc_type *sint_ty;
+    struct tacc_type *ty;
 
     sint_ty = tacc_get_basic_type(ctx->basic_types, TYK_SINT);
 
@@ -1220,8 +1221,16 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         tacc_assert(ASSERT_TODO, 0, "sizeof _ consteval");
         break;
     case EX_SIZEOF_TY:
-        tacc_assert(ASSERT_TODO, 0, "sizeof(_ty) consteval");
-        break;
+        ty = tacc_eval_declarator(
+            ctx,
+            tacc_eval_type(ctx, expr->extra.type->base_type),
+            expr->extra.type->type_extension);
+        l_result = tacc_val_new();
+        l_result->type = tacc_get_size_type(ctx->namespaces);
+        l_result->value.int_value = tacc_u64_new();
+        tacc_u64_from_u32(l_result->value.int_value,
+                          (uint32_t) tacc_type_size(ty));
+        return l_result;
     case EX_SELECT:
         tacc_assert(ASSERT_TODO, 0, "selection consteval");
         break;
