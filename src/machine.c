@@ -164,7 +164,7 @@ static struct tacc_val *tacc_val_sub(struct tacc_val *a, struct tacc_val *b) {
     struct tacc_val *result;
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
-                "non-integral const-eval +");
+                "non-integral const-eval -");
 
     result = tacc_val_new();
     result->value.int_value = tacc_u64_new();
@@ -181,7 +181,7 @@ static struct tacc_val *tacc_val_mul(struct tacc_val *a, struct tacc_val *b) {
     struct tacc_val *result;
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
-                "non-integral const-eval +");
+                "non-integral const-eval *");
 
     result = tacc_val_new();
     result->value.int_value = tacc_u64_new();
@@ -189,6 +189,34 @@ static struct tacc_val *tacc_val_mul(struct tacc_val *a, struct tacc_val *b) {
 
     tacc_u64_mul(
         result->value.int_value, a->value.int_value, b->value.int_value);
+    /* TODO: sign-extend/zero-extend */
+
+    return result;
+}
+
+static struct tacc_val *tacc_val_div(struct tacc_val *a, struct tacc_val *b) {
+    struct tacc_val *result;
+    struct tacc_u64 remainder;
+
+    tacc_assert(ASSERT_TODO,
+                tacc_val_is_integral(a) && tacc_val_is_integral(b),
+                "non-integral const-eval /");
+
+    result = tacc_val_new();
+    result->value.int_value = tacc_u64_new();
+    result->type = a->type;
+
+    if (tacc_type_is_signed(result->type)) {
+        tacc_u64_sdiv(result->value.int_value,
+                      &remainder,
+                      a->value.int_value,
+                      b->value.int_value);
+    } else {
+        tacc_u64_udiv(result->value.int_value,
+                      &remainder,
+                      a->value.int_value,
+                      b->value.int_value);
+    }
     /* TODO: sign-extend/zero-extend */
 
     return result;
@@ -942,8 +970,8 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         }
         tacc_assert(tacc_val_is_arithmetic(l_result) &&
                         tacc_val_is_arithmetic(r_result),
-                    ASSERT_TODO,
-                    "non-arithmetic eq consteval");
+                    ASSERT_DIAG,
+                    "cannot multiply non-arithmetic types");
         tacc_val_usual_arithmetic_conversions(
             l_result, r_result, ctx->basic_types);
         result = tacc_val_mul(l_result, r_result);
@@ -951,8 +979,24 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         tacc_val_free(r_result);
         return result;
     case EX_DIV:
-        tacc_assert(ASSERT_TODO, 0, "div consteval");
-        break;
+        l_result = tacc_expr_const_eval(expr->op1, ctx);
+        if (l_result == NULL) {
+            return NULL;
+        }
+        r_result = tacc_expr_const_eval(expr->op2, ctx);
+        if (r_result == NULL) {
+            return NULL;
+        }
+        tacc_assert(tacc_val_is_arithmetic(l_result) &&
+                        tacc_val_is_arithmetic(r_result),
+                    ASSERT_DIAG,
+                    "cannot divide non-arithmetic types");
+        tacc_val_usual_arithmetic_conversions(
+            l_result, r_result, ctx->basic_types);
+        result = tacc_val_div(l_result, r_result);
+        tacc_val_free(l_result);
+        tacc_val_free(r_result);
+        return result;
     case EX_REM:
         tacc_assert(ASSERT_TODO, 0, "rem consteval");
         break;
