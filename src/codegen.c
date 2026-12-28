@@ -1295,8 +1295,14 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         tacc_cg_conditional_expr(state, expr);
         break;
 
-    case EX_UNINIT:
     case EX_SIZEOF:
+        ty = tacc_expr_eval_ty(expr->op1, state->eval_ctx);
+        tacc_assert(
+            ASSERT_ICE, ty != NULL, "failed to eval type of expression");
+        tacc_cg_sizeof(state, ty);
+        break;
+
+    case EX_UNINIT:
     case EX_COMPOUND_LIT:
         tacc_assert(ASSERT_TODO, 0, "unsupported expression in codegen");
         break;

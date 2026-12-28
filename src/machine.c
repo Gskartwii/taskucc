@@ -703,6 +703,7 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
 struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
                                     struct tacc_eval_context *ctx) {
     struct tacc_expr_list_entry *sub_expr_entry;
+    struct tacc_global_object_map_entry *obj_entry;
     struct tacc_val *val;
     struct tacc_type *l_result;
     struct tacc_type *r_result;
@@ -737,9 +738,10 @@ struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
             (uint32_t) (tacc_dynstring_len(expr->extra.string_literal)));
     case EX_IDENT:
         if (ctx->local_objects != NULL) {
-            obj = tacc_ns_resolve_global(ctx->namespaces, expr->extra.name_ref);
-            if (obj != NULL) {
-                return obj->extra.obj_type;
+            obj_entry = tacc_global_object_map_get(ctx->local_objects,
+                                                   expr->extra.name_ref);
+            if (obj_entry != NULL) {
+                return obj_entry->content->extra.obj_type;
             }
         }
         if (ctx->namespaces == NULL) {
