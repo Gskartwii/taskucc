@@ -1203,8 +1203,13 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_BUILTIN_VA_COPY:
         tacc_cg_compile_expr(state, expr->op1, 0);
         tacc_cg_pointerize_top(state);
-        tacc_cg_compile_expr(state, expr->op2, 0);
-        tacc_cg_pointerize_top(state);
+
+        /*
+         * TODO: This is a little hacky... It only barely works on x86_64 for
+         * instance, where we have an array type as va_list.
+         */
+        tacc_cg_compile_expr(state, expr->op2, 1);
+
         tacc_target_cg_va_copy(state);
         tacc_cg_push_void(state);
         break;
