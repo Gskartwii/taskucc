@@ -1005,7 +1005,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         base_ty = tacc_cg_basic_type(state, TYK_CHAR);
         ty = tacc_type_new();
         ty->kind = TYK_ARRAY;
-        tacc_type_list_push(base_ty->derived_array_types, ty);
+        tacc_type_list_push(base_ty->derived_types, ty);
         ty->extra.array = tacc_array_type_new();
         ty->extra.array->element_type = base_ty;
         ty->extra.array->dimension = tacc_u64_new();

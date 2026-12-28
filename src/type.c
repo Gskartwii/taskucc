@@ -323,10 +323,8 @@ void tacc_type_free(struct tacc_type *type) {
     if (type->derived_lvalue != NULL) {
         tacc_type_free(type->derived_lvalue);
     }
-    tacc_type_list_free(type->derived_array_types);
-    tacc_free(type->derived_array_types);
-    tacc_type_list_free(type->derived_func_types);
-    tacc_free(type->derived_func_types);
+    tacc_type_list_free(type->derived_types);
+    tacc_free(type->derived_types);
     tacc_free(type);
 }
 
@@ -335,8 +333,7 @@ struct tacc_type *tacc_type_new(void) {
 
     type = tacc_malloc(sizeof(struct tacc_type));
     type->kind = TYK_SINT;
-    type->derived_array_types = tacc_type_list_new();
-    type->derived_func_types = tacc_type_list_new();
+    type->derived_types = tacc_type_list_new();
     type->derived_ptr = NULL;
     type->derived_lvalue = NULL;
 
@@ -557,7 +554,7 @@ struct tacc_type *tacc_type_to_array(struct tacc_type *base_type,
     ty->extra.array->dimension = tacc_u64_new();
     tacc_u64_from_u32(ty->extra.array->dimension, length);
 
-    tacc_type_list_push(base_type->derived_array_types, ty);
+    tacc_type_list_push(base_type->derived_types, ty);
 
     return ty;
 }

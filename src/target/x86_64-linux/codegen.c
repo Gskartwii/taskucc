@@ -1600,7 +1600,7 @@ tacc_target_new_va_list_type(struct tacc_namespaces *namespaces) {
     tacc_field_list_push(fields, field);
 
     ty = tacc_type_new();
-    tacc_type_list_push(base_type->derived_array_types, ty);
+    tacc_type_list_push(base_type->derived_types, ty);
     ty->kind = TYK_ARRAY;
     ty->extra.array = tacc_array_type_new();
     ty->extra.array->element_type = base_type;

@@ -357,7 +357,7 @@ static void tacc_compile_declare_predef(struct tacc_compiler *compiler,
     object->extra.obj_type = func_ty;
 
     tacc_ns_add_global_object(compiler->namespaces, object);
-    tacc_type_list_push(ret_ty->derived_func_types, func_ty);
+    tacc_type_list_push(ret_ty->derived_types, func_ty);
 }
 
 static void tacc_compile_declare_predef_2(struct tacc_compiler *compiler,
@@ -382,7 +382,7 @@ static void tacc_compile_declare_predef_2(struct tacc_compiler *compiler,
     object->extra.obj_type = func_ty;
 
     tacc_ns_add_global_object(compiler->namespaces, object);
-    tacc_type_list_push(ret_ty->derived_func_types, func_ty);
+    tacc_type_list_push(ret_ty->derived_types, func_ty);
 }
 
 static void tacc_compile_init_predef(struct tacc_compiler *compiler) {

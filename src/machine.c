@@ -1836,7 +1836,7 @@ struct tacc_type *tacc_eval_declarator(struct tacc_eval_context *ctx,
                         curr_declarator->extra.arr_decl->dim_expr;
                 }
             }
-            tacc_type_list_push(sub_type->derived_array_types, curr_type);
+            tacc_type_list_push(sub_type->derived_types, curr_type);
             curr_declarator = curr_declarator->extra.arr_decl->sub_declarator;
             continue;
         }
@@ -1846,7 +1846,7 @@ struct tacc_type *tacc_eval_declarator(struct tacc_eval_context *ctx,
                                         curr_declarator->indirection_level);
         curr_type = tacc_type_new();
         curr_type->kind = TYK_FN;
-        tacc_type_list_push(sub_type->derived_func_types, curr_type);
+        tacc_type_list_push(sub_type->derived_types, curr_type);
         curr_type->extra.function = tacc_function_type_new();
         curr_type->extra.function->return_type = sub_type;
         tacc_eval_adjusted_function(

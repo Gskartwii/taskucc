@@ -276,11 +276,12 @@ struct tacc_type {
      */
     struct tacc_type *derived_lvalue;
 
-    /* Array types for which this is the element type. */
-    struct tacc_type_list *derived_array_types;
-
-    /* Function types for which this is the return type. */
-    struct tacc_type_list *derived_func_types;
+    /*
+     * Various derived types: array types for which this is the element type,
+     * function types where this is the return type, and lvalue types wrapping
+     * this type within a bitfield.
+     */
+    struct tacc_type_list *derived_types;
 };
 
 /* Kind of conversion required in the usual arithmetic conversion rules. */
