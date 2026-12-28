@@ -132,6 +132,7 @@ struct tacc_cg_state *tacc_cg_state_new(struct tacc_compiler *compiler) {
     state->eval_ctx->basic_types = state->compiler->namespaces->basic_types;
     state->eval_ctx->namespaces = state->compiler->namespaces;
     state->eval_ctx->target = state->compiler->target;
+    state->eval_ctx->local_objects = tacc_global_object_map_new(0x100);
 
     return state;
 }
@@ -141,12 +142,20 @@ static struct tacc_local_var *tacc_cg_add_variable(struct tacc_cg_state *state,
                                                    uint32_t name_ref,
                                                    int stack_offset) {
     struct tacc_local_var *var;
+    struct tacc_global_object *local_obj;
 
     var = tacc_local_var_new();
     var->name_ref = name_ref;
     var->offset = stack_offset;
     var->ty = ty;
     tacc_local_var_map_insert(state->locals, var);
+
+    local_obj = tacc_global_object_new();
+    local_obj->name_ref = name_ref;
+    local_obj->is_enumerator = 0;
+    local_obj->is_tentative = 0;
+    local_obj->extra.obj_type = ty;
+    tacc_global_object_map_insert(state->eval_ctx->local_objects, local_obj);
 
     return var;
 }
@@ -2134,6 +2143,8 @@ void tacc_cg_state_free(struct tacc_cg_state *state) {
     tacc_free(state->continue_stack);
     tacc_cg_switch_list_free(state->switch_stack);
     tacc_free(state->switch_stack);
+    tacc_global_object_map_free(state->eval_ctx->local_objects);
+    tacc_free(state->eval_ctx->local_objects);
     tacc_free(state->eval_ctx);
 
     tacc_free(state);

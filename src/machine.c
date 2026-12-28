@@ -736,6 +736,12 @@ struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
             tacc_get_basic_type(ctx->basic_types, TYK_CHAR),
             (uint32_t) (tacc_dynstring_len(expr->extra.string_literal)));
     case EX_IDENT:
+        if (ctx->local_objects != NULL) {
+            obj = tacc_ns_resolve_global(ctx->namespaces, expr->extra.name_ref);
+            if (obj != NULL) {
+                return obj->extra.obj_type;
+            }
+        }
         if (ctx->namespaces == NULL) {
             break;
         }

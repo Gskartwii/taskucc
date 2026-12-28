@@ -223,6 +223,7 @@ static void tacc_compile_ast(struct tacc_string_list *names,
     compiler.eval_ctx->namespaces = compiler.namespaces;
     compiler.eval_ctx->basic_types = compiler.namespaces->basic_types;
     compiler.eval_ctx->target = target;
+    compiler.eval_ctx->local_objects = NULL;
 
     tacc_compile_prelude(&compiler);
     for (i = 0; i < tacc_decl_list_len(ast->declarations); i = i + 1) {

@@ -57,6 +57,9 @@ struct tacc_eval_context {
      * preprocessor context.
      */
     struct tacc_namespaces *namespaces;
+
+    /* Local objects: objects defined within this function. */
+    struct tacc_global_object_map *local_objects;
 };
 
 struct tacc_val *tacc_val_new(void);
