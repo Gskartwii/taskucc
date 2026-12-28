@@ -59,7 +59,13 @@ enum tacc_type_kind {
     /* A decaying VLA type, such as `int[*]`. */
     TYK_DECAYING_VLA,
     /* A function type. */
-    TYK_FN
+    TYK_FN,
+
+    /*
+     * A virtual type that represents an lvalue, potentially including bitfield
+     * information.
+     */
+    TYK_LVALUE
 };
 
 /* Integer rank, per C conversion rules. */
@@ -180,6 +186,28 @@ struct tacc_union_type {
     struct tacc_field_list *fields;
 };
 
+/* Virtual lvalue type. */
+struct tacc_lvalue_type {
+    /* The underlying concrete type. */
+    struct tacc_type *underlying;
+
+    /*
+     * If the lvalue refers to a bitfield, the width of that bitfield;
+     * otherwise, zero.
+     */
+    int bitfield_size;
+
+    /*
+     * If the lvalue refers to a bitfield, the offset of that bitfield, in bits
+     * with 0 representing the least-significant bit of the storage unit.
+     * Otherwise, 0.
+     */
+    int bitfield_offset;
+
+    /* The representation on the target machine. */
+    struct tacc_ptr_type *repr;
+};
+
 /* Description of a C type. */
 struct tacc_type {
     /* The kind of type. */
@@ -228,6 +256,9 @@ struct tacc_type {
 
         /* For TYK_VLA, an expression giving the size of the VLA. */
         struct tacc_expr *vla_size_expr;
+
+        /* For TYK_LVALUE, further information about the lvalue. */
+        struct tacc_lvalue_type *lvalue;
     } extra;
 
     /* For TYK_STRUCT, TYK_UNION, TYK_ENUM, the tag identifier. */
@@ -238,6 +269,12 @@ struct tacc_type {
      * constructed yet.
      */
     struct tacc_type *derived_ptr;
+
+    /*
+     * The canonical lvalue type wrapping this type, or NULL if that type has
+     * not been constructed yet.
+     */
+    struct tacc_type *derived_lvalue;
 
     /* Array types for which this is the element type. */
     struct tacc_type_list *derived_array_types;
@@ -294,6 +331,14 @@ struct tacc_type *tacc_get_basic_type(struct tacc_type_list *basic_types,
 struct tacc_type *tacc_type_to_pointer(struct tacc_ptr_type *repr,
                                        struct tacc_type *base_type,
                                        size_t indirection_level);
+
+/*
+ * Construct an lvalue virtual type pointing at the given type, or reuse an
+ * already constructed lvalue type.
+ */
+struct tacc_type *tacc_type_to_lvalue(struct tacc_ptr_type *repr,
+                                      struct tacc_type *base_type);
+
 /*
  * Construct a new array type with base_type as the element type, given a
  * constant array dimension.

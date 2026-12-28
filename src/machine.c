@@ -388,38 +388,43 @@ tacc_int_literal_eval(struct tacc_int_literal *literal,
     return val;
 }
 
-static void tacc_eval_check_ptr_to_va_list(struct tacc_type *ty,
-                                           struct tacc_type *va_list_ty) {
+static void tacc_eval_check_lval_to_va_list(struct tacc_type *ty,
+                                            struct tacc_type *va_list_ty) {
     struct tacc_type *sub_ty;
     tacc_assert(ASSERT_DIAG,
-                ty->kind == TYK_PTR,
+                ty->kind == TYK_LVALUE,
                 "va_* macro used with non-lvalue operand");
-    sub_ty = ty->extra.pointer.pointee;
-    if (va_list_ty->kind == TYK_ARRAY) {
-        /* separate check due to pointer decay */
-        tacc_assert(ASSERT_DIAG,
-                    sub_ty->kind == TYK_PTR,
-                    "va_* macro used with non-va_list operand");
-        sub_ty = sub_ty->extra.pointer.pointee;
-        tacc_assert(ASSERT_DIAG,
-                    tacc_type_is_compatible(
-                        sub_ty, va_list_ty->extra.array->element_type),
-                    "va_* macro used with non-va_list operand");
-        return;
-    }
+    sub_ty = ty->extra.lvalue->underlying;
     tacc_assert(ASSERT_DIAG,
                 tacc_type_is_compatible(sub_ty, va_list_ty),
                 "va_* macro used without va_list as first operand");
 }
 
+static struct tacc_type *tacc_type_to_rval_type(struct tacc_type *in_type) {
+    if (in_type == NULL) {
+        return NULL;
+    }
+    if (in_type->kind == TYK_LVALUE) {
+        return in_type->extra.lvalue->underlying;
+    }
+    return in_type;
+}
+
 struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
-                                        struct tacc_type *op1_type,
-                                        struct tacc_type *op2_type,
-                                        struct tacc_type *op3_type,
+                                        struct tacc_type *op1_maybe_lval,
+                                        struct tacc_type *op2_maybe_lval,
+                                        struct tacc_type *op3_maybe_lval,
                                         struct tacc_eval_context *ctx) {
     enum tacc_conversion_kind conv_kind;
     struct tacc_type *ty;
     struct tacc_type_list_entry *entry;
+    struct tacc_type *op1_type;
+    struct tacc_type *op2_type;
+    struct tacc_type *op3_type;
+
+    op1_type = tacc_type_to_rval_type(op1_maybe_lval);
+    op2_type = tacc_type_to_rval_type(op2_maybe_lval);
+    op3_type = tacc_type_to_rval_type(op3_maybe_lval);
 
     switch (expr->kind) {
     case EX_UNINIT:
@@ -656,21 +661,91 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
         break;
 
     case EX_ASSI:
+        tacc_assert(ASSERT_DIAG,
+                    op1_maybe_lval->kind == TYK_LVALUE,
+                    "assignment operation not applied to lvalue");
+        if (tacc_type_is_arithmetic(op1_type) &&
+            tacc_type_is_arithmetic(op2_type)) {
+            return op1_type;
+        }
+        if (op1_type->kind == TYK_STRUCT || op1_type->kind == TYK_UNION) {
+            tacc_assert(ASSERT_DIAG,
+                        tacc_type_is_compatible(op1_type, op2_type),
+                        "incompatible compound types used for assignment");
+            return op1_type;
+        }
+        if (op1_type->kind == TYK_BOOL && op2_type->kind == TYK_PTR) {
+            return op1_type;
+        }
+        if (op1_type->kind == TYK_PTR && tacc_type_is_integral(op2_type)) {
+            /*
+             * TODO: too lenient, but needed for null pointer constant support
+             */
+            return op1_type;
+        }
+        tacc_assert(ASSERT_DIAG,
+                    op1_type->kind == TYK_PTR && op2_type->kind == TYK_PTR,
+                    "invalid types used for assignment");
+        if (tacc_type_is_compatible(op1_type->extra.pointer.pointee,
+                                    op2_type->extra.pointer.pointee)) {
+            return op1_type;
+        }
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_ptr_to(op1_type, TYK_VOID) ||
+                        tacc_type_is_ptr_to(op2_type, TYK_VOID),
+                    "bad pointer types used for assignment");
+        return op1_type;
     case EX_ADD_ASSI:
     case EX_SUB_ASSI:
+        tacc_assert(ASSERT_DIAG,
+                    op1_maybe_lval->kind == TYK_LVALUE,
+                    "assignment operation not applied to lvalue");
+        if (op1_type->kind == TYK_PTR) {
+            tacc_assert(ASSERT_DIAG,
+                        tacc_type_is_arithmetic(op2_type),
+                        "bad operand type in compound assignment to pointer");
+            return op1_type;
+        }
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_arithmetic(op1_type) &&
+                        tacc_type_is_arithmetic(op2_type),
+                    "bad operand type in compound assignment");
+        return op1_type;
     case EX_MUL_ASSI:
     case EX_DIV_ASSI:
+        tacc_assert(ASSERT_DIAG,
+                    op1_maybe_lval->kind == TYK_LVALUE,
+                    "assignment operation not applied to lvalue");
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_arithmetic(op1_type) &&
+                        tacc_type_is_arithmetic(op2_type),
+                    "bad operand type in compound assignment");
+        return op1_type;
     case EX_REM_ASSI:
     case EX_BAND_ASSI:
     case EX_BOR_ASSI:
     case EX_BXOR_ASSI:
     case EX_LSH_ASSI:
     case EX_RSH_ASSI:
+        tacc_assert(ASSERT_DIAG,
+                    op1_maybe_lval->kind == TYK_LVALUE,
+                    "assignment operation not applied to lvalue");
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_integral(op1_type) &&
+                        tacc_type_is_integral(op2_type),
+                    "bad operand type in compound assignment");
+        return op1_type;
     case EX_INCR_PRE:
     case EX_DECR_PRE:
     case EX_INCR_POST:
     case EX_DECR_POST:
-        /* TODO: strict typeck */
+        tacc_assert(ASSERT_DIAG,
+                    op1_maybe_lval->kind == TYK_LVALUE,
+                    "assignment operation not applied to lvalue");
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_arithmetic(op1_type) ||
+                        op1_type->kind == TYK_PTR,
+                    "bad operand type in ++ or --");
         return op1_type;
 
     case EX_CALL:
@@ -682,7 +757,8 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
             tacc_assert(ASSERT_DIAG,
                         tacc_type_is_integral(op2_type),
                         "cannot subscript with non-integer");
-            return op1_type->extra.pointer.pointee;
+            return tacc_type_to_lvalue(ctx->target->pointer_ty,
+                                       op1_type->extra.pointer.pointee);
         }
         tacc_assert(ASSERT_DIAG,
                     op2_type->kind == TYK_PTR,
@@ -690,12 +766,14 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
         tacc_assert(ASSERT_DIAG,
                     tacc_type_is_integral(op1_type),
                     "cannot subscript with non-integer");
-        return op2_type->extra.pointer.pointee;
+        return tacc_type_to_lvalue(ctx->target->pointer_ty,
+                                   op2_type->extra.pointer.pointee);
 
     case EX_DEREF:
         tacc_assert(
             ASSERT_DIAG, op1_type->kind == TYK_PTR, "deref of non-pointer");
-        return op1_type->extra.pointer.pointee;
+        return tacc_type_to_lvalue(ctx->target->pointer_ty,
+                                   op1_type->extra.pointer.pointee);
 
     case EX_MEMBER:
     case EX_PTR_MEMBER:
@@ -711,15 +789,16 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
     case EX_BUILTIN_VA_COPY:
         entry = tacc_type_list_get(ctx->namespaces->builtin_types,
                                    BUILTINTY_VA_LIST);
-        tacc_eval_check_ptr_to_va_list(op1_type, entry->content);
+        tacc_eval_check_lval_to_va_list(op1_maybe_lval, entry->content);
         if (expr->kind == EX_BUILTIN_VA_COPY) {
-            tacc_eval_check_ptr_to_va_list(op2_type, entry->content);
+            /* TODO: might be useful to permit non-lvalues here. maybe. */
+            tacc_eval_check_lval_to_va_list(op2_maybe_lval, entry->content);
         }
         return tacc_get_basic_type(ctx->basic_types, TYK_VOID);
     case EX_BUILTIN_VA_ARG:
         entry = tacc_type_list_get(ctx->namespaces->builtin_types,
                                    BUILTINTY_VA_LIST);
-        tacc_eval_check_ptr_to_va_list(op1_type, entry->content);
+        tacc_eval_check_lval_to_va_list(op1_maybe_lval, entry->content);
         return tacc_eval_declarator(
             ctx,
             tacc_eval_type(ctx, expr->extra.type->base_type),
@@ -730,7 +809,6 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
 
 struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
                                     struct tacc_eval_context *ctx) {
-    struct tacc_expr_list_entry *sub_expr_entry;
     struct tacc_global_object_map_entry *obj_entry;
     struct tacc_val *val;
     struct tacc_type *l_result;
@@ -761,15 +839,18 @@ struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
         tacc_assert(ASSERT_TODO, 0, "float-literal type-eval");
         break;
     case EX_STRING_LIT:
-        return tacc_type_to_array(
-            tacc_get_basic_type(ctx->basic_types, TYK_CHAR),
-            (uint32_t) (tacc_dynstring_len(expr->extra.string_literal)));
+        return tacc_type_to_lvalue(
+            ctx->target->pointer_ty,
+            tacc_type_to_array(
+                tacc_get_basic_type(ctx->basic_types, TYK_CHAR),
+                (uint32_t) (tacc_dynstring_len(expr->extra.string_literal))));
     case EX_IDENT:
         if (ctx->local_objects != NULL) {
             obj_entry = tacc_global_object_map_get(ctx->local_objects,
                                                    expr->extra.name_ref);
             if (obj_entry != NULL) {
-                return obj_entry->content->extra.obj_type;
+                return tacc_type_to_lvalue(ctx->target->pointer_ty,
+                                           obj_entry->content->extra.obj_type);
             }
         }
         if (ctx->namespaces == NULL) {
@@ -782,7 +863,12 @@ struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
         if (obj->is_enumerator) {
             return sint_ty;
         }
-        return obj->extra.obj_type;
+        l_result = obj->extra.obj_type;
+        if (l_result->kind == TYK_FN) {
+            return l_result;
+        }
+        return tacc_type_to_lvalue(ctx->target->pointer_ty,
+                                   obj->extra.obj_type);
 
     case EX_POS:
     case EX_NEG:
@@ -854,9 +940,8 @@ struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
         break;
 
     case EX_COMMA:
-        sub_expr_entry = tacc_expr_list_get(
-            expr->extra.op_list, tacc_expr_list_len(expr->extra.op_list) - 1);
-        return tacc_expr_eval_ty(sub_expr_entry->content, ctx);
+        tacc_assert(ASSERT_TODO, 0, "comma type-eval");
+        break;
 
     case EX_COMPOUND_LIT:
         tacc_assert(ASSERT_TODO, 0, "compound-lit type-eval");

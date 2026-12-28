@@ -414,172 +414,8 @@ static void tacc_cg_binop(struct tacc_cg_state *state,
 }
 
 static void tacc_cg_compile_expr(struct tacc_cg_state *state,
-                                 struct tacc_expr *expr);
-
-static void tacc_cg_compile_lval(struct tacc_cg_state *state,
-                                 struct tacc_expr *expr) {
-    struct tacc_local_var *var;
-    struct tacc_global_object *object;
-    struct tacc_type *ty;
-    struct tacc_type *base_ty;
-    struct tacc_field *field;
-    int index;
-
-    switch (expr->kind) {
-    case EX_UNINIT:
-    case EX_INT_LIT:
-    case EX_FLOAT_LIT:
-    case EX_CHAR_LIT:
-    case EX_ADD:
-    case EX_SUB:
-    case EX_MUL:
-    case EX_DIV:
-    case EX_REM:
-    case EX_POS:
-    case EX_NEG:
-    case EX_BAND:
-    case EX_BOR:
-    case EX_BXOR:
-    case EX_BNOT:
-    case EX_SHL:
-    case EX_SHR:
-    case EX_AND:
-    case EX_OR:
-    case EX_NOT:
-    case EX_EQ:
-    case EX_NE:
-    case EX_LE:
-    case EX_LT:
-    case EX_GE:
-    case EX_GT:
-    case EX_ASSI:
-    case EX_ADD_ASSI:
-    case EX_SUB_ASSI:
-    case EX_MUL_ASSI:
-    case EX_DIV_ASSI:
-    case EX_REM_ASSI:
-    case EX_BAND_ASSI:
-    case EX_BOR_ASSI:
-    case EX_BXOR_ASSI:
-    case EX_LSH_ASSI:
-    case EX_RSH_ASSI:
-    case EX_ADDROF:
-    case EX_CALL:
-    case EX_CAST:
-    case EX_SIZEOF:
-    case EX_SIZEOF_TY:
-    case EX_COMMA:
-    case EX_INCR_PRE:
-    case EX_DECR_PRE:
-    case EX_INCR_POST:
-    case EX_DECR_POST:
-    case EX_SELECT:
-    case EX_BUILTIN_VA_START:
-    case EX_BUILTIN_VA_ARG:
-    case EX_BUILTIN_VA_END:
-    case EX_BUILTIN_VA_COPY:
-        tacc_assert(ASSERT_DIAG, 0, "invalid lvalue");
-        break;
-
-    case EX_IDENT:
-        var = tacc_cg_resolve_local(state, expr->extra.name_ref);
-        if (var != NULL) {
-            tacc_target_cg_addrof_var(state, var);
-        } else {
-            object = tacc_ns_resolve_global(state->compiler->namespaces,
-                                            expr->extra.name_ref);
-            tacc_assert(ASSERT_DIAG,
-                        object != NULL,
-                        "no declaration visible: %s",
-                        tacc_dynstring_as_str(
-                            tacc_cg_get_name(state, expr->extra.name_ref)));
-            tacc_assert(ASSERT_DIAG,
-                        !object->is_enumerator,
-                        "cannot take address of enumerator");
-            tacc_target_cg_addrof_obj(state, object);
-        }
-        break;
-
-    case EX_DEREF:
-        tacc_cg_compile_expr(state, expr->op1);
-        break;
-
-    case EX_SUBSCRIPT:
-        tacc_cg_compile_expr(state, expr->op1);
-        tacc_cg_compile_expr(state, expr->op2);
-        tacc_cg_binop(
-            state,
-            expr->kind,
-            tacc_type_to_pointer(state->compiler->target->pointer_ty,
-                                 tacc_eval_result_type(expr,
-                                                       tacc_cg_over_type(state),
-                                                       tacc_cg_top_type(state),
-                                                       NULL,
-                                                       state->eval_ctx),
-                                 1));
-        break;
-
-    case EX_MEMBER:
-    case EX_PTR_MEMBER:
-        if (expr->kind == EX_MEMBER) {
-            tacc_cg_compile_lval(state, expr->op1);
-        } else {
-            tacc_cg_compile_expr(state, expr->op1);
-        }
-        ty = tacc_cg_top_type(state);
-        tacc_assert(
-            ASSERT_DIAG, ty->kind == TYK_PTR, "taking member of invalid type");
-        ty = ty->extra.pointer.pointee;
-
-        if (ty->kind == TYK_UNION) {
-            field = tacc_field_list_find(
-                ty->extra.onion->fields,
-                tacc_dynstring_as_str(expr->extra.field_name));
-        } else {
-            tacc_assert(ASSERT_DIAG,
-                        ty->kind == TYK_STRUCT,
-                        "taking member of non-struct/non-union");
-            field = tacc_field_list_find(
-                ty->extra.structure->fields,
-                tacc_dynstring_as_str(expr->extra.field_name));
-        }
-        tacc_assert(ASSERT_DIAG,
-                    field != NULL,
-                    "no such field: %s",
-                    tacc_dynstring_as_str(expr->extra.field_name));
-        tacc_cg_const_sint(state, (int) (field->offset));
-        tacc_target_cg_binop(
-            state,
-            EX_ADD,
-            tacc_type_to_pointer(
-                state->compiler->target->pointer_ty, field->type, 1));
-        break;
-
-    case EX_STRING_LIT:
-        index = tacc_compile_emit_string_lit(state->compiler,
-                                             expr->extra.string_literal);
-
-        base_ty = tacc_cg_basic_type(state, TYK_CHAR);
-        ty = tacc_type_new();
-        ty->kind = TYK_ARRAY;
-        tacc_type_list_push(base_ty->derived_array_types, ty);
-        ty->extra.array = tacc_array_type_new();
-        ty->extra.array->element_type = base_ty;
-        ty->extra.array->dimension = tacc_u64_new();
-
-        tacc_u64_from_u32(
-            ty->extra.array->dimension,
-            ((uint32_t) tacc_dynstring_len(expr->extra.string_literal)) + 1);
-        ty = tacc_type_to_pointer(state->compiler->target->pointer_ty, ty, 1);
-        tacc_target_cg_string(state, index, ty);
-        break;
-
-    case EX_COMPOUND_LIT:
-    case EX_NAME_OF_FUNC:
-        tacc_assert(ASSERT_TODO, 0, "lvalue");
-        break;
-    }
-}
+                                 struct tacc_expr *expr,
+                                 tacc_bool implicit_conversions);
 
 static void tacc_cg_compile_assign(struct tacc_cg_state *state) {
     struct tacc_slot *slot_rval;
@@ -589,11 +425,11 @@ static void tacc_cg_compile_assign(struct tacc_cg_state *state) {
     slot_rval = tacc_cg_get_top(state);
     slot_lval = tacc_cg_get_over(state);
     tacc_assert(ASSERT_DIAG,
-                slot_lval->ty->kind == TYK_PTR,
+                slot_lval->ty->kind == TYK_LVALUE,
                 "attempt to dereference non-pointer");
     pointed_ty = slot_rval->ty;
     tacc_assert(ASSERT_ICE,
-                tacc_type_is_compatible(slot_lval->ty->extra.pointer.pointee,
+                tacc_type_is_compatible(slot_lval->ty->extra.lvalue->underlying,
                                         pointed_ty),
                 "trying to store to incompatible pointer");
     if (tacc_type_is_integral(pointed_ty) || pointed_ty->kind == TYK_PTR) {
@@ -601,9 +437,7 @@ static void tacc_cg_compile_assign(struct tacc_cg_state *state) {
     } else if (tacc_type_is_floating(pointed_ty)) {
         tacc_target_cg_store_float(state, pointed_ty);
     } else {
-        tacc_assert(ASSERT_TODO,
-                    tacc_type_is_integral(slot_rval->ty),
-                    "store of non-arithmetic type");
+        tacc_assert(ASSERT_TODO, 0, "store of non-arithmetic type");
     }
 }
 
@@ -636,6 +470,44 @@ static void tacc_cg_arg_promote_top(struct tacc_cg_state *state) {
     }
 }
 
+static void tacc_cg_rval_implicit_conversions(struct tacc_cg_state *state) {
+    struct tacc_slot *slot;
+    struct tacc_type *pointee;
+
+    slot = tacc_cg_get_top(state);
+    if (slot->ty->kind == TYK_LVALUE) {
+        pointee = slot->ty->extra.lvalue->underlying;
+
+        tacc_assert(ASSERT_TODO,
+                    slot->ty->extra.lvalue->bitfield_size == 0,
+                    "bitfield in lvalue");
+
+        if (tacc_type_is_array(pointee)) {
+            slot->ty = tacc_type_to_pointer(state->compiler->target->pointer_ty,
+                                            pointee->extra.array->element_type,
+                                            1);
+        } else {
+            slot->ty = tacc_type_to_pointer(
+                state->compiler->target->pointer_ty, pointee, 1);
+            if (pointee->kind != TYK_FN) {
+                /*
+                 * a function designator needs to stay in pointer form.
+                 * otherwise, dereference the pointer to read what is behind the
+                 * lvalue.
+                 */
+                tacc_cg_deref(state);
+            }
+        }
+    } else if (tacc_type_is_array(slot->ty)) {
+        slot->ty = tacc_type_to_pointer(state->compiler->target->pointer_ty,
+                                        slot->ty->extra.array->element_type,
+                                        1);
+    } else if (slot->ty->kind == TYK_FN) {
+        slot->ty = tacc_type_to_pointer(
+            state->compiler->target->pointer_ty, slot->ty, 1);
+    }
+}
+
 static void tacc_cg_function_params(struct tacc_cg_state *state,
                                     struct tacc_type *fn_type,
                                     struct tacc_expr_list *list) {
@@ -657,7 +529,7 @@ static void tacc_cg_function_params(struct tacc_cg_state *state,
         /* no prototype. perform default argument promotions */
         for (i = 0; i < tacc_expr_list_len(list); i = i + 1) {
             expr_entry = tacc_expr_list_get(list, i);
-            tacc_cg_compile_expr(state, expr_entry->content);
+            tacc_cg_compile_expr(state, expr_entry->content, 1);
             tacc_cg_arg_promote_top(state);
         }
         return;
@@ -676,13 +548,13 @@ static void tacc_cg_function_params(struct tacc_cg_state *state,
     for (i = 0; i < tacc_type_list_len(fn->param_types); i = i + 1) {
         type_entry = tacc_type_list_get(fn->param_types, i);
         expr_entry = tacc_expr_list_get(list, i);
-        tacc_cg_compile_expr(state, expr_entry->content);
+        tacc_cg_compile_expr(state, expr_entry->content, 1);
         tacc_cg_convert_top(state, type_entry->content);
     }
     for (TACC_UNUSED(0); i < tacc_expr_list_len(list); i = i + 1) {
         /* process any varargs */
         expr_entry = tacc_expr_list_get(list, i);
-        tacc_cg_compile_expr(state, expr_entry->content);
+        tacc_cg_compile_expr(state, expr_entry->content, 1);
         tacc_cg_arg_promote_top(state);
     }
 }
@@ -875,30 +747,6 @@ struct tacc_type *tacc_cg_push_func(struct tacc_cg_state *state,
     return object->extra.obj_type;
 }
 
-/* precondition: top must be generated from tacc_cg_compile_lval */
-static void tacc_cg_lval_to_rval(struct tacc_cg_state *state) {
-    struct tacc_slot *slot;
-    struct tacc_type *pointee;
-
-    slot = tacc_cg_get_top(state);
-    tacc_assert(ASSERT_ICE,
-                slot->ty->kind == TYK_PTR,
-                "lval compilation didn't produce pointer");
-    pointee = slot->ty->extra.pointer.pointee;
-    if (tacc_type_is_array(pointee)) {
-        slot->ty = tacc_type_to_pointer(state->compiler->target->pointer_ty,
-                                        pointee->extra.array->element_type,
-                                        1);
-    } else if (pointee->kind != TYK_FN) {
-        tacc_cg_deref(state);
-    } else {
-        /*
-         * this is a function designator. "convert" to function pointer by
-         * avoiding deref
-         */
-    }
-}
-
 static void tacc_cg_slot_scratchify(struct tacc_cg_state *state,
                                     struct tacc_slot *slot,
                                     int offset);
@@ -914,19 +762,19 @@ static void tacc_cg_conditional_expr(struct tacc_cg_state *state,
     struct tacc_slot *right_slot;
     struct tacc_type *target_type;
 
-    tacc_cg_compile_expr(state, expr->op1);
+    tacc_cg_compile_expr(state, expr->op1, 1);
     tacc_cg_const_sint(state, 0);
     tacc_cg_binop(state, EX_NE, tacc_cg_basic_type(state, TYK_SINT));
     label_right = tacc_target_cg_branch_if_false(state, 0);
 
     /* compile left op */
-    tacc_cg_compile_expr(state, expr->op2);
+    tacc_cg_compile_expr(state, expr->op2, 1);
     left_slot = tacc_slot_list_pop(state->stack);
     label_fixup_left = tacc_target_cg_branch(state, 0);
 
     /* compile right op */
     tacc_target_cg_emit_label(state, label_right);
-    tacc_cg_compile_expr(state, expr->op3);
+    tacc_cg_compile_expr(state, expr->op3, 1);
     right_slot = tacc_slot_list_pop(state->stack);
     label_fixup_right = tacc_target_cg_branch(state, 0);
 
@@ -971,16 +819,31 @@ static void tacc_cg_conditional_expr(struct tacc_cg_state *state,
     tacc_cg_push_scratch(state, scratch_alloc, target_type);
 }
 
+static void tacc_cg_lvalize_top(struct tacc_cg_state *state) {
+    struct tacc_slot *top;
+
+    top = tacc_cg_get_top(state);
+    tacc_assert(ASSERT_ICE, top->ty->kind == TYK_PTR, "lvalizing non-pointer");
+    top->ty = tacc_type_to_lvalue(state->eval_ctx->target->pointer_ty,
+                                  top->ty->extra.pointer.pointee);
+}
+
 static void tacc_cg_compile_expr(struct tacc_cg_state *state,
-                                 struct tacc_expr *expr) {
+                                 struct tacc_expr *expr,
+                                 tacc_bool implicit_conversions) {
     struct tacc_val *val;
     struct tacc_f128 *float_val;
     struct tacc_global_object *global_object;
     struct tacc_slot *slot;
     struct tacc_type *ty;
+    struct tacc_type *base_ty;
+    struct tacc_field *field;
+    struct tacc_local_var *var;
+    struct tacc_global_object *object;
     int index;
     uint32_t saved_reg;
     int label_end;
+    tacc_bool output_is_lvalue;
 
     switch (expr->kind) {
     case EX_INT_LIT:
@@ -1025,18 +888,33 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
                 }
             }
         }
-        tacc_cg_compile_lval(state, expr);
-        tacc_cg_lval_to_rval(state);
+        var = tacc_cg_resolve_local(state, expr->extra.name_ref);
+        if (var != NULL) {
+            tacc_target_cg_addrof_var(state, var);
+        } else {
+            object = tacc_ns_resolve_global(state->compiler->namespaces,
+                                            expr->extra.name_ref);
+            tacc_assert(ASSERT_DIAG,
+                        object != NULL,
+                        "no declaration visible: %s",
+                        tacc_dynstring_as_str(
+                            tacc_cg_get_name(state, expr->extra.name_ref)));
+            tacc_assert(ASSERT_DIAG,
+                        !object->is_enumerator,
+                        "cannot take address of enumerator");
+            tacc_target_cg_addrof_obj(state, object);
+        }
+        tacc_cg_lvalize_top(state);
         break;
 
     case EX_ASSI:
-        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 0);
         slot = tacc_cg_get_top(state);
-        tacc_assert(ASSERT_ICE,
-                    slot->ty->kind == TYK_PTR,
-                    "lval compilation didn't produce pointer");
-        tacc_cg_compile_expr(state, expr->op2);
-        tacc_cg_convert_top(state, slot->ty->extra.pointer.pointee);
+        tacc_assert(ASSERT_DIAG,
+                    slot->ty->kind == TYK_LVALUE,
+                    "assigning to non-lvalue");
+        tacc_cg_compile_expr(state, expr->op2, 1);
+        tacc_cg_convert_top(state, slot->ty->extra.lvalue->underlying);
         tacc_cg_dup(state);
         tacc_cg_rot(state);
         tacc_cg_swap(state);
@@ -1044,11 +922,10 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_CALL:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         slot = tacc_cg_get_top(state);
-        tacc_assert(ASSERT_ICE,
-                    slot->ty->kind == TYK_PTR,
-                    "lval compilation didn't produce pointer");
+        tacc_assert(
+            ASSERT_ICE, slot->ty->kind == TYK_PTR, "not calling a pointer");
         tacc_assert(ASSERT_DIAG,
                     slot->ty->extra.pointer.pointee->kind == TYK_FN,
                     "cannot call what is not a function pointer");
@@ -1079,8 +956,8 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_LT:
     case EX_GE:
     case EX_GT:
-        tacc_cg_compile_expr(state, expr->op1);
-        tacc_cg_compile_expr(state, expr->op2);
+        tacc_cg_compile_expr(state, expr->op1, 1);
+        tacc_cg_compile_expr(state, expr->op2, 1);
         tacc_cg_binop(state,
                       expr->kind,
                       tacc_eval_result_type(expr,
@@ -1089,17 +966,52 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
                                             NULL,
                                             state->eval_ctx));
         break;
+
     case EX_ADDROF:
-        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 0);
+        slot = tacc_cg_get_top(state);
+        if (slot->ty->kind == TYK_LVALUE) {
+            slot->ty = tacc_type_to_pointer(state->eval_ctx->target->pointer_ty,
+                                            slot->ty->extra.lvalue->underlying,
+                                            1);
+            break;
+        }
+        tacc_assert(
+            ASSERT_ICE,
+            slot->ty->kind == TYK_FN,
+            "addr-of taken of type that is not lvalue and not function designator");
+        /* no conversion in repr needed */
+        slot->ty = tacc_type_to_pointer(
+            state->eval_ctx->target->pointer_ty, slot->ty, 1);
+        break;
+
+    case EX_NAME_OF_FUNC:
+        tacc_assert(ASSERT_TODO, 0, "__FUNCTION__");
         break;
 
     case EX_STRING_LIT:
-    case EX_NAME_OF_FUNC:
-        tacc_cg_compile_lval(state, expr);
+        index = tacc_compile_emit_string_lit(state->compiler,
+                                             expr->extra.string_literal);
+
+        base_ty = tacc_cg_basic_type(state, TYK_CHAR);
+        ty = tacc_type_new();
+        ty->kind = TYK_ARRAY;
+        tacc_type_list_push(base_ty->derived_array_types, ty);
+        ty->extra.array = tacc_array_type_new();
+        ty->extra.array->element_type = base_ty;
+        ty->extra.array->dimension = tacc_u64_new();
+
+        tacc_u64_from_u32(
+            ty->extra.array->dimension,
+            ((uint32_t) tacc_dynstring_len(expr->extra.string_literal)) + 1);
+        tacc_target_cg_string(
+            state,
+            index,
+            tacc_type_to_lvalue(state->eval_ctx->target->pointer_ty, ty));
         break;
 
     case EX_DEREF:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         ty = tacc_cg_top_type(state);
         tacc_assert(
             ASSERT_DIAG, ty->kind == TYK_PTR, "* operand is not pointer");
@@ -1107,18 +1019,76 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
             /* deref leads to function itself */
             break;
         }
-        tacc_cg_deref(state);
+        tacc_cg_lvalize_top(state);
+        break;
+    case EX_SUBSCRIPT:
+        tacc_cg_compile_expr(state, expr->op1, 1);
+        tacc_cg_compile_expr(state, expr->op2, 1);
+        tacc_cg_binop(
+            state,
+            expr->kind,
+            tacc_type_to_pointer(state->compiler->target->pointer_ty,
+                                 tacc_eval_result_type(expr,
+                                                       tacc_cg_over_type(state),
+                                                       tacc_cg_top_type(state),
+                                                       NULL,
+                                                       state->eval_ctx),
+                                 1));
+        tacc_cg_lvalize_top(state);
         break;
 
     case EX_MEMBER:
     case EX_PTR_MEMBER:
-    case EX_SUBSCRIPT:
-        tacc_cg_compile_lval(state, expr);
-        tacc_cg_lval_to_rval(state);
+        if (expr->kind == EX_PTR_MEMBER) {
+            tacc_cg_compile_expr(state, expr->op1, 1);
+            ty = tacc_cg_top_type(state);
+            tacc_assert(ASSERT_DIAG,
+                        ty->kind == TYK_PTR,
+                        "taking member of invalid type");
+            ty = ty->extra.pointer.pointee;
+            output_is_lvalue = 1;
+        } else {
+            tacc_cg_compile_expr(state, expr->op1, 0);
+            ty = tacc_cg_top_type(state);
+            if (ty->kind == TYK_LVALUE) {
+                ty = ty->extra.lvalue->underlying;
+                output_is_lvalue = 1;
+            } else {
+                output_is_lvalue = 0;
+            }
+        }
+
+        if (ty->kind == TYK_UNION) {
+            field = tacc_field_list_find(
+                ty->extra.onion->fields,
+                tacc_dynstring_as_str(expr->extra.field_name));
+        } else {
+            tacc_assert(ASSERT_DIAG,
+                        ty->kind == TYK_STRUCT,
+                        "taking member of non-struct/non-union");
+            field = tacc_field_list_find(
+                ty->extra.structure->fields,
+                tacc_dynstring_as_str(expr->extra.field_name));
+        }
+        tacc_assert(ASSERT_DIAG,
+                    field != NULL,
+                    "no such field: %s",
+                    tacc_dynstring_as_str(expr->extra.field_name));
+        tacc_cg_const_sint(state, (int) (field->offset));
+        tacc_target_cg_binop(
+            state,
+            EX_ADD,
+            tacc_type_to_pointer(
+                state->compiler->target->pointer_ty, field->type, 1));
+        if (output_is_lvalue) {
+            tacc_cg_lvalize_top(state);
+        } else {
+            tacc_cg_deref(state);
+        }
         break;
 
     case EX_CAST:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         tacc_cg_convert_top(
             state,
             tacc_eval_result_type(
@@ -1126,7 +1096,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_POS:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         ty = tacc_cg_top_type(state);
         if (tacc_type_is_floating(ty)) {
             break;
@@ -1140,7 +1110,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
 
     case EX_NEG:
         tacc_cg_const_sint(state, 0);
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         tacc_cg_binop(
             state,
             EX_SUB,
@@ -1149,7 +1119,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_NOT:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         tacc_cg_const_sint(state, 0);
         tacc_cg_binop(
             state,
@@ -1159,7 +1129,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_BNOT:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         tacc_cg_const_sint(state, -1);
         tacc_cg_binop(
             state,
@@ -1169,9 +1139,9 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_COMMA:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         tacc_cg_pop(state);
-        tacc_cg_compile_expr(state, expr->op2);
+        tacc_cg_compile_expr(state, expr->op2, 1);
         break;
 
     case EX_SIZEOF_TY:
@@ -1184,13 +1154,13 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_AND:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         tacc_cg_const_sint(state, 0);
         tacc_cg_binop(state, EX_NE, tacc_cg_basic_type(state, TYK_SINT));
         label_end = tacc_cg_new_label(state);
         saved_reg = tacc_target_cg_branch_if_false_saving_reg(state, label_end);
 
-        tacc_cg_compile_expr(state, expr->op2);
+        tacc_cg_compile_expr(state, expr->op2, 1);
         tacc_cg_const_sint(state, 0);
         tacc_cg_binop(state, EX_NE, tacc_cg_basic_type(state, TYK_SINT));
         tacc_cg_ensure_top_is_single(state, saved_reg);
@@ -1198,13 +1168,13 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_OR:
-        tacc_cg_compile_expr(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 1);
         tacc_cg_const_sint(state, 0);
         tacc_cg_binop(state, EX_NE, tacc_cg_basic_type(state, TYK_SINT));
         label_end = tacc_cg_new_label(state);
         saved_reg = tacc_target_cg_branch_if_true_saving_reg(state, label_end);
 
-        tacc_cg_compile_expr(state, expr->op2);
+        tacc_cg_compile_expr(state, expr->op2, 1);
         tacc_cg_const_sint(state, 0);
         tacc_cg_binop(state, EX_NE, tacc_cg_basic_type(state, TYK_SINT));
         tacc_cg_ensure_top_is_single(state, saved_reg);
@@ -1212,22 +1182,24 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_BUILTIN_VA_START:
-        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 0);
         tacc_target_cg_va_start(state);
         tacc_cg_push_void(state);
         break;
     case EX_BUILTIN_VA_END:
+        tacc_cg_compile_expr(state, expr->op1, 0);
+        tacc_cg_pop(state);
         /* nothing to do */
         tacc_cg_push_void(state);
         break;
     case EX_BUILTIN_VA_COPY:
-        tacc_cg_compile_lval(state, expr->op1);
-        tacc_cg_compile_expr(state, expr->op2);
+        tacc_cg_compile_expr(state, expr->op1, 0);
+        tacc_cg_compile_expr(state, expr->op2, 0);
         tacc_target_cg_va_copy(state);
         tacc_cg_push_void(state);
         break;
     case EX_BUILTIN_VA_ARG:
-        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 0);
         tacc_target_cg_va_arg(
             state,
             tacc_eval_result_type(
@@ -1244,10 +1216,10 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_BXOR_ASSI:
     case EX_LSH_ASSI:
     case EX_RSH_ASSI:
-        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 0);
         tacc_cg_dup(state);
-        tacc_cg_deref(state);
-        tacc_cg_compile_expr(state, expr->op2);
+        tacc_cg_rval_implicit_conversions(state);
+        tacc_cg_compile_expr(state, expr->op2, 1);
         tacc_cg_binop(state,
                       expr->kind,
                       tacc_eval_result_type(expr,
@@ -1263,9 +1235,9 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
 
     case EX_INCR_PRE:
     case EX_DECR_PRE:
-        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 0);
         tacc_cg_dup(state);
-        tacc_cg_deref(state);
+        tacc_cg_rval_implicit_conversions(state);
         ty = tacc_eval_result_type(
             expr, tacc_cg_top_type(state), NULL, NULL, state->eval_ctx);
         tacc_cg_const_sint(state, 1);
@@ -1278,9 +1250,9 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
 
     case EX_INCR_POST:
     case EX_DECR_POST:
-        tacc_cg_compile_lval(state, expr->op1);
+        tacc_cg_compile_expr(state, expr->op1, 0);
         tacc_cg_dup(state);
-        tacc_cg_deref(state);
+        tacc_cg_rval_implicit_conversions(state);
         ty = tacc_eval_result_type(
             expr, tacc_cg_top_type(state), NULL, NULL, state->eval_ctx);
         tacc_cg_dup(state);
@@ -1306,6 +1278,10 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_COMPOUND_LIT:
         tacc_assert(ASSERT_TODO, 0, "unsupported expression in codegen");
         break;
+    }
+
+    if (implicit_conversions) {
+        tacc_cg_rval_implicit_conversions(state);
     }
 }
 
@@ -1564,19 +1540,19 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
                         statement->extra.expr == NULL,
                         "cannot return value as void");
         } else {
-            tacc_cg_compile_expr(state, statement->extra.expr);
+            tacc_cg_compile_expr(state, statement->extra.expr, 1);
             tacc_cg_convert_top(state, state->func_type->return_type);
         }
         tacc_cg_return(state);
         break;
 
     case STMT_EXPRESSION:
-        tacc_cg_compile_expr(state, statement->extra.expr);
+        tacc_cg_compile_expr(state, statement->extra.expr, 1);
         tacc_cg_pop(state);
         break;
 
     case STMT_IF:
-        tacc_cg_compile_expr(state, statement->extra.if_stmt->controlling);
+        tacc_cg_compile_expr(state, statement->extra.if_stmt->controlling, 1);
         tacc_cg_const_sint(state, 0);
         tacc_cg_binop(state, EX_NE, tacc_cg_basic_type(state, TYK_SINT));
         label_else = tacc_target_cg_branch_if_false(state, 0);
@@ -1599,7 +1575,7 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
 
     case STMT_WHILE:
         label_start = tacc_target_cg_emit_label(state, 0);
-        tacc_cg_compile_expr(state, statement->extra.details->controlling);
+        tacc_cg_compile_expr(state, statement->extra.details->controlling, 1);
         tacc_cg_const_sint(state, 0);
         tacc_cg_binop(state, EX_NE, tacc_cg_basic_type(state, TYK_SINT));
         label_end = tacc_target_cg_branch_if_false(state, 0);
@@ -1632,7 +1608,7 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
         tacc_label_list_pop(state->break_stack);
 
         tacc_target_cg_emit_label(state, label_continue);
-        tacc_cg_compile_expr(state, statement->extra.details->controlling);
+        tacc_cg_compile_expr(state, statement->extra.details->controlling, 1);
 
         tacc_cg_const_sint(state, 0);
         tacc_cg_binop(state, EX_EQ, tacc_cg_basic_type(state, TYK_SINT));
@@ -1665,7 +1641,7 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
                 state, statement->extra.for_statement->initializer.declaration);
         } else if (statement->extra.for_statement->initializer.expr != NULL) {
             tacc_cg_compile_expr(
-                state, statement->extra.for_statement->initializer.expr);
+                state, statement->extra.for_statement->initializer.expr, 1);
             tacc_cg_pop(state);
         }
         tacc_assert(ASSERT_ICE,
@@ -1673,8 +1649,8 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
                     "stack not fully consumed by end of for initializer");
         label_start = tacc_target_cg_emit_label(state, 0);
         if (statement->extra.for_statement->controlling != NULL) {
-            tacc_cg_compile_expr(state,
-                                 statement->extra.for_statement->controlling);
+            tacc_cg_compile_expr(
+                state, statement->extra.for_statement->controlling, 1);
             tacc_cg_const_sint(state, 0);
             tacc_cg_binop(state, EX_NE, tacc_cg_basic_type(state, TYK_SINT));
             label_end = tacc_target_cg_branch_if_false(state, 0);
@@ -1691,7 +1667,8 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
 
         tacc_target_cg_emit_label(state, label_continue);
         if (statement->extra.for_statement->after) {
-            tacc_cg_compile_expr(state, statement->extra.for_statement->after);
+            tacc_cg_compile_expr(
+                state, statement->extra.for_statement->after, 1);
             tacc_cg_pop(state);
             tacc_assert(
                 ASSERT_ICE,
@@ -1746,7 +1723,7 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
         /* label for break; */
         label_end = tacc_cg_new_label(state);
 
-        tacc_cg_compile_expr(state, statement->extra.details->controlling);
+        tacc_cg_compile_expr(state, statement->extra.details->controlling, 1);
         tacc_assert(ASSERT_DIAG,
                     tacc_type_is_integral(tacc_cg_top_type(state)),
                     "switch controlling expression must have integral type");

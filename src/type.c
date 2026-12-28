@@ -43,6 +43,9 @@ size_t tacc_type_bit_width(struct tacc_type *type) {
     if (type->kind == TYK_PTR) {
         return type->extra.pointer.repr->bit_width;
     }
+    if (type->kind == TYK_LVALUE) {
+        return type->extra.lvalue->repr->bit_width;
+    }
 
     if (tacc_type_kind_is_floating(type->kind)) {
         return type->extra.float_repr->bit_width;
@@ -279,6 +282,9 @@ void tacc_enumeration_type_free(struct tacc_enumeration_type *type) {
 
 void tacc_type_free(struct tacc_type *type) {
     switch (type->kind) {
+    case TYK_LVALUE:
+        tacc_free(type->extra.lvalue);
+        break;
     case TYK_ARRAY:
     case TYK_INCOMPLETE_ARRAY:
     case TYK_VLA:
@@ -310,6 +316,9 @@ void tacc_type_free(struct tacc_type *type) {
     if (type->derived_ptr != NULL) {
         tacc_type_free(type->derived_ptr);
     }
+    if (type->derived_lvalue != NULL) {
+        tacc_type_free(type->derived_lvalue);
+    }
     tacc_type_list_free(type->derived_array_types);
     tacc_free(type->derived_array_types);
     tacc_type_list_free(type->derived_func_types);
@@ -325,6 +334,7 @@ struct tacc_type *tacc_type_new(void) {
     type->derived_array_types = tacc_type_list_new();
     type->derived_func_types = tacc_type_list_new();
     type->derived_ptr = NULL;
+    type->derived_lvalue = NULL;
 
     return type;
 }
@@ -511,6 +521,23 @@ struct tacc_type *tacc_type_to_pointer(struct tacc_ptr_type *repr,
     }
 
     return ty;
+}
+
+struct tacc_type *tacc_type_to_lvalue(struct tacc_ptr_type *repr,
+                                      struct tacc_type *base_type) {
+    if (base_type->derived_lvalue != NULL) {
+        return base_type->derived_lvalue;
+    }
+    base_type->derived_lvalue = tacc_type_new();
+    base_type->derived_lvalue->kind = TYK_LVALUE;
+    base_type->derived_lvalue->extra.lvalue =
+        tacc_malloc(sizeof(struct tacc_lvalue_type));
+    base_type->derived_lvalue->extra.lvalue->repr = repr;
+    base_type->derived_lvalue->extra.lvalue->underlying = base_type;
+    base_type->derived_lvalue->extra.lvalue->bitfield_size = 0;
+    base_type->derived_lvalue->extra.lvalue->bitfield_offset = 0;
+
+    return base_type->derived_lvalue;
 }
 
 struct tacc_type *tacc_type_to_array(struct tacc_type *base_type,
