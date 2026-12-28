@@ -395,6 +395,15 @@ static void tacc_eval_check_lval_to_va_list(struct tacc_type *ty,
                 ty->kind == TYK_LVALUE,
                 "va_* macro used with non-lvalue operand");
     sub_ty = ty->extra.lvalue->underlying;
+    if (tacc_type_is_array(va_list_ty) && sub_ty->kind == TYK_PTR) {
+        sub_ty = sub_ty->extra.pointer.pointee;
+        tacc_assert(
+            ASSERT_DIAG,
+            tacc_type_is_compatible(sub_ty,
+                                    va_list_ty->extra.array->element_type),
+            "va_* macro used without va_list as first operand, even as pointer");
+        return;
+    }
     tacc_assert(ASSERT_DIAG,
                 tacc_type_is_compatible(sub_ty, va_list_ty),
                 "va_* macro used without va_list as first operand");

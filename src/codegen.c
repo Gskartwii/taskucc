@@ -828,6 +828,17 @@ static void tacc_cg_lvalize_top(struct tacc_cg_state *state) {
                                   top->ty->extra.pointer.pointee);
 }
 
+static void tacc_cg_pointerize_top(struct tacc_cg_state *state) {
+    struct tacc_slot *top;
+
+    top = tacc_cg_get_top(state);
+    tacc_assert(
+        ASSERT_ICE, top->ty->kind == TYK_LVALUE, "pointerizing non-lvalue");
+    top->ty = tacc_type_to_pointer(state->eval_ctx->target->pointer_ty,
+                                   top->ty->extra.lvalue->underlying,
+                                   1);
+}
+
 static void tacc_cg_compile_expr(struct tacc_cg_state *state,
                                  struct tacc_expr *expr,
                                  tacc_bool implicit_conversions) {
@@ -1024,17 +1035,13 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_SUBSCRIPT:
         tacc_cg_compile_expr(state, expr->op1, 1);
         tacc_cg_compile_expr(state, expr->op2, 1);
-        tacc_cg_binop(
-            state,
-            expr->kind,
-            tacc_type_to_pointer(state->compiler->target->pointer_ty,
-                                 tacc_eval_result_type(expr,
-                                                       tacc_cg_over_type(state),
-                                                       tacc_cg_top_type(state),
-                                                       NULL,
-                                                       state->eval_ctx),
-                                 1));
-        tacc_cg_lvalize_top(state);
+        tacc_cg_binop(state,
+                      expr->kind,
+                      tacc_eval_result_type(expr,
+                                            tacc_cg_over_type(state),
+                                            tacc_cg_top_type(state),
+                                            NULL,
+                                            state->eval_ctx));
         break;
 
     case EX_MEMBER:
@@ -1183,6 +1190,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
 
     case EX_BUILTIN_VA_START:
         tacc_cg_compile_expr(state, expr->op1, 0);
+        tacc_cg_pointerize_top(state);
         tacc_target_cg_va_start(state);
         tacc_cg_push_void(state);
         break;
@@ -1194,16 +1202,18 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
     case EX_BUILTIN_VA_COPY:
         tacc_cg_compile_expr(state, expr->op1, 0);
+        tacc_cg_pointerize_top(state);
         tacc_cg_compile_expr(state, expr->op2, 0);
+        tacc_cg_pointerize_top(state);
         tacc_target_cg_va_copy(state);
         tacc_cg_push_void(state);
         break;
     case EX_BUILTIN_VA_ARG:
         tacc_cg_compile_expr(state, expr->op1, 0);
-        tacc_target_cg_va_arg(
-            state,
-            tacc_eval_result_type(
-                expr, tacc_cg_top_type(state), NULL, NULL, state->eval_ctx));
+        ty = tacc_eval_result_type(
+            expr, tacc_cg_top_type(state), NULL, NULL, state->eval_ctx);
+        tacc_cg_pointerize_top(state);
+        tacc_target_cg_va_arg(state, ty);
         break;
 
     case EX_ADD_ASSI:

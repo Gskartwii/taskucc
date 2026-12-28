@@ -525,6 +525,8 @@ struct tacc_type *tacc_type_to_pointer(struct tacc_ptr_type *repr,
 
 struct tacc_type *tacc_type_to_lvalue(struct tacc_ptr_type *repr,
                                       struct tacc_type *base_type) {
+    tacc_assert(
+        ASSERT_ICE, base_type->kind != TYK_LVALUE, "making lvalue to lvalue!");
     if (base_type->derived_lvalue != NULL) {
         return base_type->derived_lvalue;
     }
