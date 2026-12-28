@@ -341,6 +341,14 @@ struct tacc_type *tacc_type_to_lvalue(struct tacc_ptr_type *repr,
                                       struct tacc_type *base_type);
 
 /*
+ * Construct an lvalue virtual type pointing at the given type, with a given
+ * bitfield size and bitfield offset.
+ */
+struct tacc_type *tacc_type_to_lvalue_bitfield(struct tacc_ptr_type *repr,
+                                               struct tacc_type *base_type,
+                                               int bitfield_size,
+                                               int bitfield_offset);
+/*
  * Construct a new array type with base_type as the element type, given a
  * constant array dimension.
  */

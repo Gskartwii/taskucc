@@ -982,6 +982,9 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         tacc_cg_compile_expr(state, expr->op1, 0);
         slot = tacc_cg_get_top(state);
         if (slot->ty->kind == TYK_LVALUE) {
+            tacc_assert(ASSERT_DIAG,
+                        slot->ty->extra.lvalue->bitfield_size == 0,
+                        "cannot take address of bitfield");
             tacc_cg_pointerize_top(state);
             break;
         }
@@ -1059,7 +1062,8 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
                 ty = ty->extra.lvalue->underlying;
                 output_is_lvalue = 1;
             } else {
-                output_is_lvalue = 0;
+                tacc_assert(
+                    ASSERT_TODO, 0, "taking member of structure as rval");
             }
         }
 
@@ -1086,8 +1090,20 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
             tacc_type_to_pointer(
                 state->compiler->target->pointer_ty, field->type, 1));
         if (output_is_lvalue) {
-            tacc_cg_lvalize_top(state);
+            if (field->is_bitfield) {
+                slot = tacc_cg_get_top(state);
+                slot->ty = tacc_type_to_lvalue_bitfield(
+                    state->compiler->target->pointer_ty,
+                    slot->ty,
+                    (int) (field->bit_width),
+                    (int) (field->bit_offset));
+            } else {
+                tacc_cg_lvalize_top(state);
+            }
         } else {
+            tacc_assert(ASSERT_TODO,
+                        !field->is_bitfield,
+                        "bitfield as immediate rvalue");
             tacc_cg_deref(state);
         }
         break;

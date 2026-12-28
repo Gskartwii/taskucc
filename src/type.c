@@ -543,6 +543,26 @@ struct tacc_type *tacc_type_to_lvalue(struct tacc_ptr_type *repr,
     return base_type->derived_lvalue;
 }
 
+struct tacc_type *tacc_type_to_lvalue_bitfield(struct tacc_ptr_type *repr,
+                                               struct tacc_type *base_type,
+                                               int bitfield_size,
+                                               int bitfield_offset) {
+    struct tacc_type *derived_lvalue;
+
+    tacc_assert(
+        ASSERT_ICE, base_type->kind != TYK_LVALUE, "making lvalue to lvalue!");
+    derived_lvalue = tacc_type_new();
+    derived_lvalue->kind = TYK_LVALUE;
+    derived_lvalue->extra.lvalue = tacc_malloc(sizeof(struct tacc_lvalue_type));
+    derived_lvalue->extra.lvalue->repr = repr;
+    derived_lvalue->extra.lvalue->underlying = base_type;
+    derived_lvalue->extra.lvalue->bitfield_size = bitfield_size;
+    derived_lvalue->extra.lvalue->bitfield_offset = bitfield_offset;
+    tacc_type_list_push(base_type->derived_types, derived_lvalue);
+
+    return derived_lvalue;
+}
+
 struct tacc_type *tacc_type_to_array(struct tacc_type *base_type,
                                      uint32_t length) {
     struct tacc_type *ty;
