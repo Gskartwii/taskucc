@@ -779,12 +779,14 @@ void tacc_target_cg_convert_float(struct tacc_cg_state *state,
     uint32_t reg;
     int offset;
     struct tacc_slot *slot;
+    struct tacc_type *from_type;
 
     slot = tacc_cg_get_top(state);
-    if (tacc_type_is_compatible(slot->ty, to_type)) {
+    from_type = slot->ty;
+    if (tacc_type_is_compatible(from_type, to_type)) {
         return;
     }
-    if (slot->ty->kind == TYK_LONGDOUBLE) {
+    if (from_type->kind == TYK_LONGDOUBLE) {
         offset = tacc_cg_ensure_top_is_scratch(state);
         /* alignment of 16 guaranteed, which is also sufficient for fstl */
         tacc_cg_output(state, "\n\t fldt %d(%%rbp)", offset);
@@ -812,7 +814,7 @@ void tacc_target_cg_convert_float(struct tacc_cg_state *state,
     if (to_type->kind == TYK_LONGDOUBLE) {
         tacc_cg_pop(state);
         offset = tacc_cg_alloc_scratch(state, 16, 4);
-        if (slot->ty->kind == TYK_FLOAT) {
+        if (from_type->kind == TYK_FLOAT) {
             tacc_cg_output(state,
                            "\n\t movss %s, %d(%%rbp)",
                            tacc_target_register_as_xmm(reg),
