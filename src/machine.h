@@ -125,4 +125,15 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
 struct tacc_type *tacc_expr_eval_ty(struct tacc_expr *expr,
                                     struct tacc_eval_context *ctx);
 
+/* Turn an AST type specifier/qualifier node to an actual type. */
+struct tacc_type *tacc_eval_type(struct tacc_eval_context *ctx,
+                                 struct tacc_decl_type *type);
+/*
+ * Adjust a plain type given a declarator, to get a derived type for that
+ * declarator.
+ */
+struct tacc_type *tacc_eval_declarator(struct tacc_eval_context *ctx,
+                                       struct tacc_type *base_type,
+                                       struct tacc_declarator *declarator);
+
 #endif

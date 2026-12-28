@@ -3,6 +3,7 @@
 
 #include "decl.h"
 #include "dynarray.h"
+#include "machine.h"
 #include "namespaces.h"
 #include "target/target.h"
 
@@ -27,6 +28,9 @@ struct tacc_compiler {
 
     /* Namespaces: names known to the compiler. */
     struct tacc_namespaces *namespaces;
+
+    /* Context in which constant expressions and types are evaluated. */
+    struct tacc_eval_context *eval_ctx;
 
     /*
      * The external definitions that might need to be implicitly

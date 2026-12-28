@@ -4,6 +4,7 @@
 #include "dynarray.h"
 #include "dynstring.h"
 #include "expr.h"
+#include "predef_func.h"
 #include "statement.h"
 #include "string_list.h"
 
@@ -108,12 +109,6 @@ enum {
     TYPEQUAL_RESTRICT = 0x200000,
     /* `const` */
     TYPEQUAL_CONST = 0x400000
-};
-
-/* Name of a builtin type. */
-enum tacc_builtin_type_name {
-    /* `__builtin_va_list` */
-    BUILTINTY_VA_LIST,
 };
 
 /* An enumerator entry in the AST. */

@@ -1,9 +1,11 @@
 #ifndef TACC_TYPE_MANAGER_H
 #define TACC_TYPE_MANAGER_H
 
-#include "decl.h"
 #include "dynhash.h"
 #include "global_object.h"
+#include "predef_func.h"
+#include "string_list.h"
+#include "type.h"
 
 /* A typedef entry. */
 struct tacc_named_type {
@@ -52,18 +54,6 @@ struct tacc_namespaces {
 struct tacc_namespaces *tacc_ns_new(void);
 void tacc_ns_free(struct tacc_namespaces *namespaces);
 
-/* Turn an AST type specifier/qualifier node to an actual type. */
-struct tacc_type *tacc_type_from_decl_type(struct tacc_namespaces *namespaces,
-                                           struct tacc_decl_type *type);
-/*
- * Adjust a plain type given a declarator, to get a derived type for that
- * declarator.
- */
-struct tacc_type *
-tacc_type_adjust_from_declarator(struct tacc_namespaces *namespaces,
-                                 struct tacc_type *base_type,
-                                 struct tacc_declarator *declarator);
-
 /* Get the type of ptrdiff_t on the target. */
 struct tacc_type *tacc_get_ptrdiff_type(struct tacc_namespaces *namespaces);
 /* Get the type of size_t on the target. */
@@ -85,17 +75,16 @@ struct tacc_type *tacc_ns_get_typedef(struct tacc_namespaces *namespaces,
 void tacc_ns_add_typedef(struct tacc_namespaces *namespaces,
                          uint32_t name_ref,
                          struct tacc_type *ty);
-/*
- * Constant-evaluate an expression in the context of the current compiler state.
- */
-struct tacc_val *tacc_const_eval(struct tacc_namespaces *namespaces,
-                                 struct tacc_expr *expr);
 /* Get the identifier string corresponding to an identifier number. */
 struct tacc_string *tacc_get_name(struct tacc_namespaces *namespaces,
                                   uint32_t name_ref);
 /* Register a new name of a predefined object. */
 void tacc_ns_add_predef_name(struct tacc_namespaces *namespaces, char *name);
 
+/*
+ * Register a new global object, in file scope: an enumerator or external
+ * definition.
+ */
 void tacc_ns_add_global_object(struct tacc_namespaces *namespaces,
                                struct tacc_global_object *obj);
 /*
@@ -104,5 +93,39 @@ void tacc_ns_add_global_object(struct tacc_namespaces *namespaces,
  */
 struct tacc_global_object *
 tacc_ns_resolve_global(struct tacc_namespaces *namespaces, uint32_t name_ref);
+
+/*
+ * Find a structure, union or enumerator type matching the specified name.
+ * Return NULL if none can be found.
+ */
+struct tacc_type *tacc_ns_get_named_type(struct tacc_namespaces *namespaces,
+                                         uint32_t name_ref);
+
+/* Find a builtin type given the builtin identifier. */
+struct tacc_type *tacc_ns_get_builtin_type(struct tacc_namespaces *namespaces,
+                                           enum tacc_builtin_type_name ty_name);
+
+/*
+ * Find a structure, union or enumerator type matching the specified name,
+ * ensuring that the existing type has the same kind. If no existing type can be
+ * found, create a new incomplete type.
+ */
+struct tacc_type *
+tacc_ns_get_named_type_or_forwdecl(struct tacc_namespaces *namespaces,
+                                   uint32_t name_ref,
+                                   enum tacc_type_kind kind,
+                                   tacc_bool *made_new);
+
+/*
+ * Find a structure, union or enumerator type matching the specified type kind
+ * and name. If no existing type can be found, create a new type, ensuring that
+ * it was previously incomplete.
+ *
+ * This function takes ownership of the input type and completes an existing,
+ * incomplete type if need be. It returns a borrowed reference to a completed
+ * type, which may be the input type if no existing type was found.
+ */
+struct tacc_type *tacc_ns_add_new_named_type_or_bind(
+    struct tacc_namespaces *namespaces, struct tacc_type *ty);
 
 #endif

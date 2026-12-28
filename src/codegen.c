@@ -975,7 +975,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
 
     switch (expr->kind) {
     case EX_INT_LIT:
-        val = tacc_const_eval(state->compiler->namespaces, expr);
+        val = tacc_expr_const_eval(expr, state->eval_ctx);
         tacc_target_cg_int(state, val);
         slot = tacc_cg_get_top(state);
         slot->ty = val->type;
@@ -1168,10 +1168,9 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     case EX_SIZEOF_TY:
         tacc_cg_sizeof(
             state,
-            tacc_type_adjust_from_declarator(
-                state->compiler->namespaces,
-                tacc_type_from_decl_type(state->compiler->namespaces,
-                                         expr->extra.type->base_type),
+            tacc_eval_declarator(
+                state->eval_ctx,
+                tacc_eval_type(state->eval_ctx, expr->extra.type->base_type),
                 expr->extra.type->type_extension));
         break;
 
@@ -1427,13 +1426,12 @@ static void tacc_cg_decl(struct tacc_cg_state *state, struct tacc_decl *decl) {
                     decl->storage_class == STORAGE_UNSPECIFIED,
                 "non-local storage class in function");
 
-    base_ty =
-        tacc_type_from_decl_type(state->compiler->namespaces, decl->base_type);
+    base_ty = tacc_eval_type(state->eval_ctx, decl->base_type);
     for (i = 0; i < tacc_init_declarator_list_len(decl->extra.declarators);
          i = i + 1) {
         entry = tacc_init_declarator_list_get(decl->extra.declarators, i);
-        derived_ty = tacc_type_adjust_from_declarator(
-            state->compiler->namespaces, base_ty, entry->content->declarator);
+        derived_ty = tacc_eval_declarator(
+            state->eval_ctx, base_ty, entry->content->declarator);
         /* TODO: evaluate remaining VLA sizes */
         allocated_var = tacc_cg_alloc_variable(
             state,
@@ -1705,8 +1703,7 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
             state->switch_stack,
             tacc_cg_switch_list_len(state->switch_stack) - 1);
         switch_case = tacc_cg_switch_case_new();
-        val =
-            tacc_const_eval(state->compiler->namespaces, statement->extra.expr);
+        val = tacc_expr_const_eval(statement->extra.expr, state->eval_ctx);
         tacc_assert(ASSERT_DIAG,
                     val != NULL,
                     "case discriminator is not an integer constant");

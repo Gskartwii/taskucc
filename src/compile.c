@@ -291,9 +291,9 @@ static void tacc_compile_function_def(struct tacc_compiler *compiler,
     struct tacc_cg_state *state;
     struct tacc_global_object *global_object;
 
-    function_type = tacc_type_adjust_from_declarator(
-        compiler->namespaces,
-        tacc_type_from_decl_type(compiler->namespaces, function_def->base_type),
+    function_type = tacc_eval_declarator(
+        compiler->eval_ctx,
+        tacc_eval_type(compiler->eval_ctx, function_def->base_type),
         function_def->extra.func_def->func_declaration);
 
     global_object = tacc_global_object_new();
@@ -491,7 +491,7 @@ static void tacc_compile_typedef(struct tacc_compiler *compiler,
     uint32_t ty_name;
     size_t i;
 
-    type = tacc_type_from_decl_type(compiler->namespaces, decl->base_type);
+    type = tacc_eval_type(compiler->eval_ctx, decl->base_type);
 
     for (i = 0; i < tacc_init_declarator_list_len(decl->extra.declarators);
          i = i + 1) {
@@ -501,8 +501,8 @@ static void tacc_compile_typedef(struct tacc_compiler *compiler,
         tacc_assert(ASSERT_DIAG,
                     declarator->initializer == NULL,
                     "initializer on a typedef");
-        derived_type = tacc_type_adjust_from_declarator(
-            compiler->namespaces, type, declarator->declarator);
+        derived_type = tacc_eval_declarator(
+            compiler->eval_ctx, type, declarator->declarator);
 
         tacc_ns_add_typedef(compiler->namespaces, ty_name, derived_type);
     }
@@ -527,14 +527,14 @@ void tacc_compile_top_decl(struct tacc_compiler *compiler,
         tacc_compile_typedef(compiler, decl);
         return;
     }
-    type = tacc_type_from_decl_type(compiler->namespaces, decl->base_type);
+    type = tacc_eval_type(compiler->eval_ctx, decl->base_type);
     for (i = 0; i < tacc_init_declarator_list_len(decl->extra.declarators);
          i = i + 1) {
         entry = tacc_init_declarator_list_get(decl->extra.declarators, i);
         data_name = tacc_declarator_name(entry->content->declarator);
         declarator = entry->content;
-        derived_type = tacc_type_adjust_from_declarator(
-            compiler->namespaces, type, declarator->declarator);
+        derived_type = tacc_eval_declarator(
+            compiler->eval_ctx, type, declarator->declarator);
 
         global_object = tacc_ns_resolve_global(compiler->namespaces, data_name);
         if (global_object == NULL) {

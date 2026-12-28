@@ -57,4 +57,10 @@ enum tacc_predef_func_id {
     PREDEF__TACCRT_LTTF2,
 };
 
+/* Name of a builtin type. */
+enum tacc_builtin_type_name {
+    /* `__builtin_va_list` */
+    BUILTINTY_VA_LIST,
+};
+
 #endif
