@@ -982,9 +982,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         tacc_cg_compile_expr(state, expr->op1, 0);
         slot = tacc_cg_get_top(state);
         if (slot->ty->kind == TYK_LVALUE) {
-            slot->ty = tacc_type_to_pointer(state->eval_ctx->target->pointer_ty,
-                                            slot->ty->extra.lvalue->underlying,
-                                            1);
+            tacc_cg_pointerize_top(state);
             break;
         }
         tacc_assert(
