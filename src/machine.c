@@ -5,6 +5,7 @@
 #include "namespaces.h"
 #include "soft_u64.h"
 #include "type.h"
+#include "util.h"
 #include <string.h>
 
 struct tacc_val *tacc_val_new(void) {
@@ -1402,9 +1403,12 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
     struct tacc_field *field;
     struct tacc_type *base_ty;
     struct tacc_type *adjusted_ty;
+    struct tacc_val *val;
     size_t i;
     size_t j;
+    size_t unit_width;
     size_t bit_offset;
+    size_t storage_offset;
     tacc_bool seen_flex_array;
 
     ty = tacc_struct_type_new();
@@ -1455,11 +1459,56 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
                 }
                 continue;
             } else {
-                tacc_assert(ASSERT_TODO, 0, "evaluate bitfields in structures");
+                tacc_assert(ASSERT_DIAG,
+                            tacc_type_is_integral(adjusted_ty),
+                            "bitfield applied to non-integer type");
+                unit_width = adjusted_ty->extra.int_repr->bit_width;
+                val = tacc_expr_const_eval(
+                    declarator_entry->content->bitfield_size, ctx);
+                tacc_assert(ASSERT_DIAG,
+                            tacc_type_is_integral(val->type),
+                            "bitfield width must be integer");
+                tacc_assert(ASSERT_DIAG,
+                            val->value.int_value->high == 0 &&
+                                val->value.int_value->low <= unit_width,
+                            "bitfield width out of range");
+
+                if (val->value.int_value->low == 0) {
+                    tacc_val_free(val);
+                    tacc_assert(
+                        ASSERT_DIAG,
+                        field == NULL,
+                        "cannot have a name on a zero-length bit-field");
+                    bit_offset = tacc_align_up(
+                        bit_offset,
+                        3 + adjusted_ty->extra.int_repr->alignment_p2);
+                    /* TODO: raise alignment on ARM */
+                    continue;
+                }
+
+                if ((bit_offset & (unit_width - 1)) +
+                        val->value.int_value->low >
+                    unit_width) {
+                    bit_offset = tacc_align_up(
+                        bit_offset,
+                        3 + adjusted_ty->extra.int_repr->alignment_p2);
+                }
+
+                storage_offset = tacc_align_down(
+                    bit_offset, 3 + adjusted_ty->extra.int_repr->alignment_p2);
+                if (field != NULL) {
+                    field->is_bitfield = 1;
+                    field->offset = storage_offset >> 3;
+                    field->bit_offset = bit_offset - storage_offset;
+                    field->bit_width = val->value.int_value->low;
+                    tacc_struct_push_field(ty, field);
+                }
+                bit_offset = bit_offset + val->value.int_value->low;
+                tacc_val_free(val);
             }
         }
     }
-    ty->size = tacc_align_up(bit_offset >> ((unsigned) 3), ty->alignment_p2);
+    ty->size = tacc_align_up(bit_offset, ty->alignment_p2 + 3) >> 3;
 
     return ty;
 }
