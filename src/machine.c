@@ -1623,8 +1623,9 @@ struct tacc_type *tacc_eval_type(struct tacc_eval_context *ctx,
     struct tacc_type_list_entry *entry;
     tacc_bool is_forward_declare;
 
-    typespec = type->spec_qual_flags & ~((uint32_t) TYPEQUAL_CONST |
-                                         TYPEQUAL_RESTRICT | TYPEQUAL_VOLATILE);
+    typespec = type->spec_qual_flags &
+               ~((uint32_t) TYPEQUAL_CONST | TYPEQUAL_RESTRICT |
+                 TYPEQUAL_VOLATILE | TYPESPEC_INLINE);
 
     switch (typespec) {
     case TYPESPEC_BOOL:
