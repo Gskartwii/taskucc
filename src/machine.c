@@ -1580,11 +1580,20 @@ static struct tacc_type *tacc_eval_enumerators(
             if (tacc_val_is_negative(val)) {
                 use_negative = 1;
             }
-            tacc_assert(
-                ASSERT_DIAG,
-                tacc_u64_sge(val->value.int_value, ctx->target->sint->min) &&
-                    tacc_u64_sle(val->value.int_value, ctx->target->sint->max),
-                "enumerator value out of range");
+            if (tacc_u64_sgt(val->value.int_value, ctx->target->sint->max)) {
+                tacc_assert(
+                    ASSERT_DIAG,
+                    tacc_u64_sle(val->value.int_value, ctx->target->uint->max),
+                    "enumerator value too high");
+                fprintf(
+                    stderr,
+                    "warning: enumerator exceeds range of int; accepting as an extension\n");
+            } else {
+                tacc_assert(
+                    ASSERT_DIAG,
+                    tacc_u64_sge(val->value.int_value, ctx->target->sint->min),
+                    "enumerator value too low");
+            }
             obj->extra.enumerator_value = tacc_u64_new();
             tacc_u64_copy(obj->extra.enumerator_value, val->value.int_value);
             tacc_u64_copy(&counter, val->value.int_value);
