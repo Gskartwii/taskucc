@@ -528,18 +528,19 @@ void tacc_target_cg_store_int(struct tacc_cg_state *state,
 }
 
 void tacc_target_cg_addrof_var(struct tacc_cg_state *state,
-                               struct tacc_local_var *var) {
+                               int offset,
+                               struct tacc_type *ty) {
     uint32_t reg;
     char *reg_name;
 
     reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE);
 
     reg_name = tacc_target_register_as_64(reg);
-    tacc_cg_output(state, "\n\t leaq %d(%%rbp), %s", var->offset, reg_name);
+    tacc_cg_output(state, "\n\t leaq %d(%%rbp), %s", offset, reg_name);
     tacc_cg_push_reg(
         state,
         reg,
-        tacc_type_to_pointer(state->compiler->target->pointer_ty, var->ty, 1));
+        tacc_type_to_pointer(state->compiler->target->pointer_ty, ty, 1));
 }
 
 void tacc_target_cg_addrof_scratch(struct tacc_cg_state *state,
@@ -1006,6 +1007,81 @@ void tacc_target_cg_memcpy(struct tacc_cg_state *state,
                        tacc_target_register_as_8(tmp_reg),
                        (int) i + dst_offset,
                        dst_reg);
+    }
+    TACC_UNUSED(devnull);
+}
+void tacc_target_cg_clear(struct tacc_cg_state *state,
+                          int offset,
+                          size_t size,
+                          size_t alignment) {
+    size_t i;
+    size_t devnull;
+    uint32_t tmp_reg;
+
+    i = 0;
+    if (size >= 16 && alignment >= 4) {
+        tmp_reg = tacc_target_cg_alloc_freg(state, REGV_VOLATILE);
+        tacc_cg_output(state,
+                       "\n\t xorps %s, %s",
+                       tacc_target_register_as_xmm(tmp_reg),
+                       tacc_target_register_as_xmm(tmp_reg));
+        for (devnull = i; i < size; i = i + 16) {
+            tacc_cg_output(state,
+                           "\n\t movaps %s, %d(%%rbp)",
+                           tacc_target_register_as_xmm(tmp_reg),
+                           offset + (int) i);
+        }
+    }
+    if (size >= 16) {
+        tmp_reg = tacc_target_cg_alloc_freg(state, REGV_VOLATILE);
+        tacc_cg_output(state,
+                       "\n\t xorps %s, %s",
+                       tacc_target_register_as_xmm(tmp_reg),
+                       tacc_target_register_as_xmm(tmp_reg));
+        for (devnull = i; i < size; i = i + 16) {
+            tacc_cg_output(state,
+                           "\n\t movups %s, %d(%%rbp)",
+                           tacc_target_register_as_xmm(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    if (i >= size) {
+        return;
+    }
+    tmp_reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE);
+    tacc_cg_output(state,
+                   "\n\t xorq %s, %s",
+                   tacc_target_register_as_64(tmp_reg),
+                   tacc_target_register_as_64(tmp_reg));
+    if (size >= 8) {
+        for (devnull = i; i < size; i = i + 8) {
+            tacc_cg_output(state,
+                           "\n\t movq %s, %d(%%rbp)",
+                           tacc_target_register_as_64(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    if (size >= 4) {
+        for (devnull = i; i < size; i = i + 4) {
+            tacc_cg_output(state,
+                           "\n\t movl %s, %d(%%rbp)",
+                           tacc_target_register_as_32(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    if (size >= 2) {
+        for (devnull = i; i < size; i = i + 2) {
+            tacc_cg_output(state,
+                           "\n\t movw %s, %d(%%rbp)",
+                           tacc_target_register_as_16(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    for (devnull = i; i < size; i = i + 1) {
+        tacc_cg_output(state,
+                       "\n\t movb %s, %d(%%rbp)",
+                       tacc_target_register_as_8(tmp_reg),
+                       (int) i + offset);
     }
     TACC_UNUSED(devnull);
 }

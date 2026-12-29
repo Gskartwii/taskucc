@@ -86,7 +86,8 @@ void tacc_target_cg_dup(struct tacc_cg_state *state);
  * pointer to the top of vstack.
  */
 void tacc_target_cg_addrof_var(struct tacc_cg_state *state,
-                               struct tacc_local_var *var);
+                               int offset,
+                               struct tacc_type *ty);
 /*
  * Emit code to take the dereference a pointer to an integer or to a pointer,
  * replacing the top of vstack with the resulting integer/pointer.
@@ -126,6 +127,12 @@ void tacc_target_cg_memcpy(struct tacc_cg_state *state,
                            uint32_t dst_descriptor,
                            size_t size,
                            size_t alignment);
+
+/* Emit code to zero out a region of bytes in the stack frame. */
+void tacc_target_cg_clear(struct tacc_cg_state *state,
+                          int offset,
+                          size_t size,
+                          size_t alignment);
 /*
  * Emit code to take the dereference a pointer to an object, replacing the top
  * of vstack with the resulting value. This is used for copying structs, for

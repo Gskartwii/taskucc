@@ -5,6 +5,7 @@
 #include "dynstring.h"
 #include "expr.h"
 #include "global_object.h"
+#include "initializer.h"
 #include "machine.h"
 #include "namespaces.h"
 #include "soft_u64.h"
@@ -409,8 +410,6 @@ static void tacc_cg_binop(struct tacc_cg_state *state,
         return;
     }
     tacc_target_cg_binop(state, kind, output_type);
-
-    /* TODO: fixup ptrdiff_t result */
 }
 
 static void tacc_cg_compile_expr(struct tacc_cg_state *state,
@@ -901,7 +900,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         }
         var = tacc_cg_resolve_local(state, expr->extra.name_ref);
         if (var != NULL) {
-            tacc_target_cg_addrof_var(state, var);
+            tacc_target_cg_addrof_var(state, var->offset, var->ty);
         } else {
             object = tacc_ns_resolve_global(state->compiler->namespaces,
                                             expr->extra.name_ref);
@@ -1424,11 +1423,46 @@ void tacc_cg_convert_top(struct tacc_cg_state *state,
     slot->ty = to_type;
 }
 
+static void tacc_cg_apply_initializer(struct tacc_cg_state *state,
+                                      struct tacc_local_var *allocated_var,
+                                      struct tacc_init_command_list *cmd_list) {
+    size_t i;
+    struct tacc_init_command_list_entry *entry;
+
+    for (i = 0; i < tacc_init_command_list_len(cmd_list); i = i + 1) {
+        entry = tacc_init_command_list_get(cmd_list, i);
+        if (entry->content->kind == INITCMD_CLEAR) {
+            /* request to zero out region */
+            tacc_target_cg_clear(
+                state,
+                allocated_var->offset + entry->content->offset,
+                tacc_type_size(entry->content->as_type),
+                tacc_type_alignment_p2(entry->content->as_type));
+            continue;
+        }
+        if (entry->content->kind == INITCMD_INT) {
+            tacc_cg_const_sint(state, entry->content->stored.stored_int);
+            tacc_assert(
+                ASSERT_TODO, 0, "initialize with const int from stringlit");
+            continue;
+        }
+        tacc_target_cg_addrof_var(state,
+                                  allocated_var->offset +
+                                      entry->content->offset,
+                                  entry->content->as_type);
+        tacc_cg_lvalize_top(state);
+        tacc_cg_compile_expr(state, entry->content->stored.stored_expr, 1);
+        tacc_cg_convert_top(state, entry->content->as_type);
+        tacc_cg_compile_assign(state);
+    }
+}
+
 static void tacc_cg_decl(struct tacc_cg_state *state, struct tacc_decl *decl) {
     struct tacc_init_declarator_list_entry *entry;
     struct tacc_type *base_ty;
     struct tacc_type *derived_ty;
     struct tacc_local_var *allocated_var;
+    struct tacc_init_command_list *cmd_list;
     size_t i;
 
     tacc_assert(ASSERT_DIAG,
@@ -1451,16 +1485,25 @@ static void tacc_cg_decl(struct tacc_cg_state *state, struct tacc_decl *decl) {
         entry = tacc_init_declarator_list_get(decl->extra.declarators, i);
         derived_ty = tacc_eval_declarator(
             state->eval_ctx, base_ty, entry->content->declarator);
+
         /* TODO: evaluate remaining VLA sizes */
+        if (entry->content->initializer == NULL) {
+            allocated_var = tacc_cg_alloc_variable(
+                state,
+                derived_ty,
+                tacc_declarator_name(entry->content->declarator));
+            continue;
+        }
+
+        cmd_list = tacc_init_evaluate_initializer(
+            entry->content->initializer, derived_ty, state->eval_ctx);
         allocated_var = tacc_cg_alloc_variable(
             state,
             derived_ty,
             tacc_declarator_name(entry->content->declarator));
-
-        tacc_assert(ASSERT_TODO,
-                    entry->content->initializer == NULL,
-                    "initializers in function bodies");
-        TACC_UNUSED(allocated_var);
+        tacc_cg_apply_initializer(state, allocated_var, cmd_list);
+        tacc_init_command_list_free(cmd_list);
+        tacc_free(cmd_list);
     }
 }
 
