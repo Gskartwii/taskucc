@@ -311,11 +311,13 @@ static void tacc_cg_binop(struct tacc_cg_state *state,
     struct tacc_type *top_type;
     struct tacc_type *over_type;
     enum tacc_expr_kind kind;
+    tacc_bool needs_size_fixup;
 
     top_type = tacc_cg_top_type(state);
     over_type = tacc_cg_over_type(state);
 
     kind = tacc_cg_normalize_binop(in_kind);
+    needs_size_fixup = 0;
 
     switch (kind) {
     case EX_ADD:
@@ -337,7 +339,9 @@ static void tacc_cg_binop(struct tacc_cg_state *state,
         }
         break;
     case EX_SUB:
-        if (over_type->kind == TYK_PTR && top_type->kind != TYK_PTR) {
+        if (over_type->kind == TYK_PTR && top_type->kind == TYK_PTR) {
+            needs_size_fixup = 1;
+        } else if (over_type->kind == TYK_PTR && top_type->kind != TYK_PTR) {
             tacc_cg_sizeof(state, over_type->extra.pointer.pointee);
             tacc_cg_usual_arithmetic_conversions(state);
             tacc_target_cg_binop(
@@ -414,6 +418,13 @@ static void tacc_cg_binop(struct tacc_cg_state *state,
         return;
     }
     tacc_target_cg_binop(state, kind, output_type);
+
+    if (needs_size_fixup) {
+        tacc_cg_sizeof(state, top_type->extra.pointer.pointee);
+        tacc_cg_convert_top(state,
+                            tacc_get_ptrdiff_type(state->eval_ctx->namespaces));
+        tacc_target_cg_binop(state, EX_DIV, output_type);
+    }
 }
 
 static void tacc_cg_compile_expr(struct tacc_cg_state *state,
