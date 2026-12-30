@@ -338,6 +338,10 @@ static void tacc_cg_binop(struct tacc_cg_state *state,
         break;
     case EX_SUB:
         if (over_type->kind == TYK_PTR && top_type->kind != TYK_PTR) {
+            tacc_cg_sizeof(state, over_type->extra.pointer.pointee);
+            tacc_cg_usual_arithmetic_conversions(state);
+            tacc_target_cg_binop(
+                state, EX_MUL, tacc_get_size_type(state->compiler->namespaces));
             tacc_cg_convert_top(
                 state, tacc_get_ptrdiff_type(state->compiler->namespaces));
         } else if (tacc_type_is_arithmetic(over_type) &&
