@@ -428,6 +428,8 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
     enum tacc_conversion_kind conv_kind;
     struct tacc_type *ty;
     struct tacc_type_list_entry *entry;
+    struct tacc_field_list *fields;
+    struct tacc_field *field;
     struct tacc_type *op1_type;
     struct tacc_type *op2_type;
     struct tacc_type *op3_type;
@@ -785,10 +787,31 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
         return tacc_type_to_lvalue(ctx->target->pointer_ty,
                                    op1_type->extra.pointer.pointee);
 
-    case EX_MEMBER:
     case EX_PTR_MEMBER:
-        tacc_assert(ASSERT_TODO, 0, "member type-eval");
-        break;
+        tacc_assert(ASSERT_DIAG,
+                    op1_type->kind == TYK_PTR,
+                    "member-deref of non-pointer");
+        op1_type = op1_type->extra.pointer.pointee;
+        /* fallthrough */
+    case EX_MEMBER:
+        if (op1_type->kind == TYK_STRUCT) {
+            fields = op1_type->extra.structure->fields;
+        } else {
+            tacc_assert(
+                ASSERT_DIAG,
+                op1_type->kind == TYK_UNION,
+                "member taken of value that is not an union nor a struct");
+            fields = op1_type->extra.onion->fields;
+        }
+        field = tacc_field_list_find(
+            fields, tacc_dynstring_as_str(expr->extra.field_name));
+        tacc_assert(ASSERT_DIAG,
+                    field != NULL,
+                    "field not found: %s",
+                    tacc_dynstring_as_str(expr->extra.field_name));
+        tacc_assert(
+            ASSERT_TODO, !field->is_bitfield, "typeof applied to bitfield");
+        return tacc_type_to_lvalue(ctx->target->pointer_ty, field->type);
 
     case EX_COMPOUND_LIT:
         tacc_assert(ASSERT_TODO, 0, "compound-lit type-eval");
