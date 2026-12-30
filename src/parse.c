@@ -1982,11 +1982,13 @@ static struct tacc_statement *tacc_parse_statement(
         tacc_pp_tok_free(tacc_tok_iter_next(iter));
         statement->kind = STMT_COMPOUND;
         statement->extra.sub_statements = tacc_compound_member_list_new();
+        tacc_parse_registry_start_scope(registry);
         while (!tacc_tok_iter_accept_tok(iter, TOK_RBRACKET)) {
             tacc_compound_member_list_push(
                 statement->extra.sub_statements,
                 tacc_parse_compound_member(registry, iter));
         }
+        tacc_parse_registry_end_scope(registry);
         return statement;
     }
     if (tok->kind == TOK_IDENT) {
