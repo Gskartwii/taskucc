@@ -486,10 +486,28 @@ tacc_init_evaluate_initializer(struct tacc_initializer *initializer,
     tacc_init_position_list_push(ctx.position, base_position);
 
     if (initializer->plain_expr) {
-        tacc_assert(ASSERT_DIAG,
-                    tacc_type_is_scalar(initialized_type),
-                    "unbracketed initializer for non-scalar type");
-        tacc_init_store_val(initializer->value.expr, initialized_type, 0, &ctx);
+        if (tacc_type_is_array(initialized_type)) {
+            tacc_assert(
+                ASSERT_DIAG,
+                initializer->value.expr->kind == EX_STRING_LIT,
+                "array initialization requires a string literal or brackets");
+            tacc_assert(
+                ASSERT_DIAG,
+                tacc_type_is_character(
+                    initialized_type->extra.array->element_type),
+                "initialization of non-character array (wchar_t initializers are TODO)");
+            tacc_init_store_string_lit(
+                initializer->value.expr->extra.string_literal,
+                initialized_type,
+                0,
+                &ctx);
+        } else {
+            tacc_assert(ASSERT_DIAG,
+                        tacc_type_is_scalar(initialized_type),
+                        "unbracketed initializer for non-scalar type");
+            tacc_init_store_val(
+                initializer->value.expr, initialized_type, 0, &ctx);
+        }
     } else {
         tacc_init_gen_commands(initializer, &ctx);
     }
