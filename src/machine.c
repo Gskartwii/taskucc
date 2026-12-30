@@ -1415,6 +1415,8 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
     struct tacc_struct_declarator_list_entry *declarator_entry;
     struct tacc_struct_type *ty;
     struct tacc_field *field;
+    struct tacc_field_list *sub_fields;
+    struct tacc_field_list_entry *sub_field_entry;
     struct tacc_type *base_ty;
     struct tacc_type *adjusted_ty;
     struct tacc_val *val;
@@ -1422,6 +1424,8 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
     size_t j;
     size_t unit_width;
     size_t bit_offset;
+    size_t sub_alignment;
+    size_t sub_size;
     size_t storage_offset;
     tacc_bool seen_flex_array;
 
@@ -1431,6 +1435,41 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
     for (i = 0; i < tacc_struct_decl_list_len(struct_fields); i = i + 1) {
         entry = tacc_struct_decl_list_get(struct_fields, i);
         base_ty = tacc_eval_type(ctx, entry->content->base_type);
+
+        if (tacc_struct_declarator_list_len(entry->content->declarators) == 0) {
+            sub_alignment = tacc_type_alignment_p2(base_ty);
+            sub_size = tacc_type_size(base_ty);
+            if (base_ty->kind == TYK_STRUCT) {
+                sub_fields = base_ty->extra.structure->fields;
+                tacc_free(base_ty->extra.structure);
+                base_ty->extra.structure = NULL;
+            } else if (base_ty->kind == TYK_UNION) {
+                sub_fields = base_ty->extra.onion->fields;
+                tacc_free(base_ty->extra.onion);
+                base_ty->extra.onion = NULL;
+            } else {
+                continue;
+            }
+            /* anonymous member, extract it out */
+            if (sub_alignment > ty->alignment_p2) {
+                ty->alignment_p2 = sub_alignment;
+            }
+            bit_offset = tacc_align_up(bit_offset, 3 + sub_alignment);
+
+            for (j = 0; j < tacc_field_list_len(sub_fields); j = j + 1) {
+                sub_field_entry = tacc_field_list_get(sub_fields, j);
+                sub_field_entry->content->offset =
+                    sub_field_entry->content->offset + bit_offset;
+                tacc_field_list_push(ty->fields, sub_field_entry->content);
+            }
+            bit_offset =
+                tacc_align_up(bit_offset + 8 * sub_size, 3 + sub_alignment);
+
+            tacc_dynarray_free(sub_fields->list);
+            tacc_free(sub_fields);
+            continue;
+        }
+
         for (j = 0;
              j < tacc_struct_declarator_list_len(entry->content->declarators);
              j = j + 1) {
