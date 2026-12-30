@@ -303,9 +303,12 @@ static void tacc_compile_function_def(struct tacc_compiler *compiler,
     global_object->extra.obj_type = function_type;
     tacc_ns_add_global_object(compiler->namespaces, global_object);
 
-    tacc_assert(ASSERT_TODO,
-                function_def->extra.func_def->old_style_param_list == NULL,
-                "old-style function parameter types");
+    if (function_type->extra.function->param_types == NULL) {
+        function_type->extra.function->param_types = tacc_type_list_new();
+        tacc_assert(ASSERT_TODO,
+                    function_def->extra.func_def->old_style_param_list == NULL,
+                    "old-style function parameter types");
+    }
 
     state = tacc_cg_state_new(compiler);
     tacc_cg_compile_function(

@@ -10,12 +10,14 @@
   diffutils,
   stdenvNoCC,
   fetchgit,
+  fetchFromGitHub,
   lib,
   newScope,
   pv,
   runCommand,
   coreutils,
   musl,
+  python3,
 }: let
   tinycc-src = fetchgit {
     url = "https://github.com/tinycc/tinycc.git";
@@ -56,11 +58,13 @@ in
         '';
 
         # LSAN breaks under qemu-user
-        env = {
-          TACC_TARGET = stdenv.hostPlatform.system;
-        } // lib.optionalAttrs stdenv.buildPlatform.isRiscV {
-          ASAN_OPTIONS = "detect_leaks=0";
-        };
+        env =
+          {
+            TACC_TARGET = stdenv.hostPlatform.system;
+          }
+          // lib.optionalAttrs stdenv.buildPlatform.isRiscV {
+            ASAN_OPTIONS = "detect_leaks=0";
+          };
       };
       target-unit-test =
         (derivationStrict {
@@ -184,6 +188,32 @@ in
           fi
           echo "PASS"
           touch "$out"
+        '';
+      };
+
+      isoc = stdenv.mkDerivation {
+        pname = "taskucc-isoc";
+        version = "0.1.0";
+        nativeBuildInputs = [tasku-gcc.debug python3];
+        src = fetchFromGitHub {
+          owner = "c-testsuite";
+          repo = "c-testsuite";
+          rev = "5c7275656d751de0e68b2d340a95b5681858ed07";
+          hash = "sha256-bKfdr7veh+UJvvlumm7vxRyP5uO9uelZziBsp30HbgU=";
+        };
+        patchPhase = ''
+          cp ${./isoc-run.sh} runners/single-exec/taskucc
+          substituteInPlace runners/single-exec/taskucc \
+            --replace-fail '@includes@' ${../tasku-libc/include}
+          patchShebangs single-exec scripts/lib-exec/* scripts/*
+        '';
+        dontConfigure = true;
+        buildPhase = ''
+          ./single-exec taskucc | tee results
+        '';
+        installPhase = ''
+          mkdir -p $out/share/
+          cp results $out/share/c-testuite-results
         '';
       };
     })
