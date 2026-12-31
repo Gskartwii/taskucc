@@ -1313,6 +1313,9 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         ty = tacc_expr_eval_ty(expr->op1, state->eval_ctx);
         tacc_assert(
             ASSERT_ICE, ty != NULL, "failed to eval type of expression");
+        if (ty->kind == TYK_LVALUE) {
+            ty = ty->extra.lvalue->underlying;
+        }
         tacc_cg_sizeof(state, ty);
         break;
 
