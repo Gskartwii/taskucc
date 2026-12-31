@@ -245,6 +245,7 @@ static void tacc_init_position_update(struct tacc_designator_list *chain,
                 position->start_offset + (int) (val->value.int_value->low);
             position->type = ty;
             tacc_init_position_list_push(ctx->position, position);
+            tacc_val_free(val);
             continue;
         }
         tacc_assert(ASSERT_DIAG,
