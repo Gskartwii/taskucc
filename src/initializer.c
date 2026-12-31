@@ -242,7 +242,8 @@ static void tacc_init_position_update(struct tacc_designator_list *chain,
 
             position = tacc_init_position_new();
             position->start_offset =
-                position->start_offset + (int) (val->value.int_value->low);
+                position->start_offset +
+                (int) (val->value.int_value->low * tacc_type_size(ty));
             position->type = ty;
             tacc_init_position_list_push(ctx->position, position);
             tacc_val_free(val);
