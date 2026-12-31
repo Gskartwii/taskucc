@@ -204,7 +204,7 @@ in
         patchPhase = ''
           cp ${./isoc-run.sh} runners/single-exec/taskucc
           substituteInPlace runners/single-exec/taskucc \
-            --replace-fail '@includes@' ${../tasku-libc/include}
+            --replace-fail '@includes@' ${musl.dev}/include
           patchShebangs single-exec scripts/lib-exec/* scripts/*
         '';
         dontConfigure = true;
