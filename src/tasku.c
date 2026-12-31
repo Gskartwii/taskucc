@@ -207,6 +207,7 @@ static void tacc_compile_ast(struct tacc_string_list *names,
                              FILE *out_file) {
     struct tacc_decl_list_entry *entry;
     struct tacc_compiler compiler;
+    struct tacc_eval_context eval_ctx;
     size_t i;
 
     compiler.namespaces = tacc_ns_new();
@@ -218,17 +219,16 @@ static void tacc_compile_ast(struct tacc_string_list *names,
     compiler.out_file = out_file;
     tacc_gen_basic_types(target, compiler.namespaces->basic_types);
 
-    compiler.eval_ctx = tacc_malloc(sizeof(struct tacc_eval_context));
     /* TODO: reduce redundancy */
-    compiler.eval_ctx->namespaces = compiler.namespaces;
-    compiler.eval_ctx->basic_types = compiler.namespaces->basic_types;
-    compiler.eval_ctx->target = target;
-    compiler.eval_ctx->local_objects = NULL;
+    eval_ctx.namespaces = compiler.namespaces;
+    eval_ctx.basic_types = compiler.namespaces->basic_types;
+    eval_ctx.target = target;
+    eval_ctx.local_objects = NULL;
 
     tacc_compile_prelude(&compiler);
     for (i = 0; i < tacc_decl_list_len(ast->declarations); i = i + 1) {
         entry = tacc_decl_list_get(ast->declarations, i);
-        tacc_compile_top_decl(&compiler, entry->content);
+        tacc_compile_top_decl(&compiler, entry->content, &eval_ctx);
     }
     tacc_compile_coda(&compiler);
 
@@ -236,7 +236,6 @@ static void tacc_compile_ast(struct tacc_string_list *names,
     tacc_dynarray_free(compiler.maybe_tentative_globals->list);
 
     tacc_ns_free(compiler.namespaces);
-    tacc_free(compiler.eval_ctx);
 
     tacc_free(compiler.maybe_tentative_globals);
     if (compiler.out_file != stdout) {

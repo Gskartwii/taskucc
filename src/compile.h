@@ -29,9 +29,6 @@ struct tacc_compiler {
     /* Namespaces: names known to the compiler. */
     struct tacc_namespaces *namespaces;
 
-    /* Context in which constant expressions and types are evaluated. */
-    struct tacc_eval_context *eval_ctx;
-
     /*
      * The external definitions that might need to be implicitly
      * zero-initialized in this translation unit, unless they have proper
@@ -57,7 +54,16 @@ void tacc_compile_coda(struct tacc_compiler *compiler);
 
 /* Compile an external declaration. */
 void tacc_compile_top_decl(struct tacc_compiler *compiler,
-                           struct tacc_decl *decl);
+                           struct tacc_decl *decl,
+                           struct tacc_eval_context *ctx);
+
+/* Declare a new global object. */
+struct tacc_global_object *tacc_compile_declare(struct tacc_compiler *compiler,
+                                                struct tacc_type *derived_type,
+                                                uint32_t name,
+                                                enum tacc_storage_class storage,
+                                                tacc_bool *made_new);
+
 /*
  * Emit code for an asm directive, implicitly inserting a newline and `.` before
  * it.

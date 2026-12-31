@@ -1486,16 +1486,12 @@ static void tacc_cg_decl(struct tacc_cg_state *state, struct tacc_decl *decl) {
     tacc_assert(ASSERT_DIAG,
                 decl->kind != DECL_FUNCTION_DEF,
                 "function definition within function body");
-    if (decl->storage_class == STORAGE_TYPEDEF) {
-        tacc_assert(ASSERT_TODO, 0, "typedef in function body");
+    if (decl->storage_class == STORAGE_TYPEDEF ||
+        decl->storage_class == STORAGE_EXTERN ||
+        decl->storage_class == STORAGE_STATIC) {
+        tacc_compile_top_decl(state->compiler, decl, state->eval_ctx);
         return;
     }
-
-    tacc_assert(ASSERT_TODO,
-                decl->storage_class == STORAGE_AUTO ||
-                    decl->storage_class == STORAGE_REGISTER ||
-                    decl->storage_class == STORAGE_UNSPECIFIED,
-                "non-local storage class in function");
 
     base_ty = tacc_eval_type(state->eval_ctx, decl->base_type);
     for (i = 0; i < tacc_init_declarator_list_len(decl->extra.declarators);
@@ -1503,6 +1499,22 @@ static void tacc_cg_decl(struct tacc_cg_state *state, struct tacc_decl *decl) {
         entry = tacc_init_declarator_list_get(decl->extra.declarators, i);
         derived_ty = tacc_eval_declarator(
             state->eval_ctx, base_ty, entry->content->declarator);
+
+        if (derived_ty->kind == TYK_FN) {
+            tacc_assert(ASSERT_DIAG,
+                        decl->storage_class == STORAGE_UNSPECIFIED,
+                        "bad storage class given for function declaration");
+            tacc_assert(ASSERT_DIAG,
+                        entry->content->initializer == NULL,
+                        "attempt to initialize a plain function");
+            tacc_compile_declare(
+                state->compiler,
+                derived_ty,
+                tacc_declarator_name(entry->content->declarator),
+                decl->storage_class,
+                NULL);
+            continue;
+        }
 
         /* TODO: evaluate remaining VLA sizes */
         if (entry->content->initializer == NULL) {
