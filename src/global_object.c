@@ -29,7 +29,7 @@ struct tacc_global_object *tacc_global_object_new(void) {
 
     obj = tacc_malloc(sizeof(struct tacc_global_object));
     obj->is_enumerator = 0;
-    obj->is_tentative = 0;
+    obj->seen_definition = 0;
     obj->name_ref = 0;
 
     return obj;

@@ -154,7 +154,7 @@ static struct tacc_local_var *tacc_cg_add_variable(struct tacc_cg_state *state,
     local_obj = tacc_global_object_new();
     local_obj->name_ref = name_ref;
     local_obj->is_enumerator = 0;
-    local_obj->is_tentative = 0;
+    local_obj->seen_definition = 1;
     local_obj->extra.obj_type = ty;
     tacc_global_object_map_insert(state->eval_ctx->local_objects, local_obj);
 
@@ -1508,8 +1508,7 @@ static void tacc_cg_decl(struct tacc_cg_state *state, struct tacc_decl *decl) {
                 state->compiler,
                 derived_ty,
                 tacc_declarator_name(entry->content->declarator),
-                decl->storage_class,
-                NULL);
+                decl->storage_class);
             continue;
         }
 

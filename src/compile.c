@@ -287,18 +287,23 @@ static void tacc_compile_function_def(struct tacc_compiler *compiler,
     struct tacc_type *function_type;
     struct tacc_cg_state *state;
     struct tacc_global_object *global_object;
+    uint32_t name_ref;
 
     function_type =
         tacc_eval_declarator(ctx,
                              tacc_eval_type(ctx, function_def->base_type),
                              function_def->extra.func_def->func_declaration);
 
-    global_object = tacc_global_object_new();
-    global_object->is_enumerator = 0;
-    global_object->name_ref =
+    name_ref =
         tacc_declarator_name(function_def->extra.func_def->func_declaration);
-    global_object->extra.obj_type = function_type;
-    tacc_ns_add_global_object(compiler->namespaces, global_object);
+    global_object = tacc_compile_declare(
+        compiler, function_type, name_ref, function_def->storage_class);
+    tacc_assert(
+        ASSERT_DIAG,
+        !global_object->seen_definition,
+        "function %s redefined",
+        tacc_dynstring_as_str(tacc_get_name(ctx->namespaces, name_ref)));
+    global_object->seen_definition = 1;
 
     if (function_type->extra.function->param_types == NULL) {
         function_type->extra.function->param_types = tacc_type_list_new();
@@ -508,11 +513,11 @@ static void tacc_compile_typedef(struct tacc_compiler *compiler,
     }
 }
 
-struct tacc_global_object *tacc_compile_declare(struct tacc_compiler *compiler,
-                                                struct tacc_type *derived_type,
-                                                uint32_t name,
-                                                enum tacc_storage_class storage,
-                                                tacc_bool *made_new) {
+struct tacc_global_object *
+tacc_compile_declare(struct tacc_compiler *compiler,
+                     struct tacc_type *derived_type,
+                     uint32_t name,
+                     enum tacc_storage_class storage) {
     struct tacc_global_object *global_object;
 
     global_object = tacc_ns_resolve_global(compiler->namespaces, name);
@@ -523,9 +528,6 @@ struct tacc_global_object *tacc_compile_declare(struct tacc_compiler *compiler,
         global_object->name_ref = name;
         global_object->extra.obj_type = derived_type;
         tacc_ns_add_global_object(compiler->namespaces, global_object);
-        if (made_new != NULL) {
-            *made_new = 1;
-        }
     } else {
         tacc_assert(ASSERT_DIAG,
                     !global_object->is_enumerator,
@@ -534,9 +536,6 @@ struct tacc_global_object *tacc_compile_declare(struct tacc_compiler *compiler,
                     tacc_type_is_compatible(global_object->extra.obj_type,
                                             derived_type),
                     "global object redefinition has incompatible type");
-        if (made_new != NULL) {
-            *made_new = 0;
-        }
         /* TODO: check that storage classes are compatible */
     }
 
@@ -566,7 +565,6 @@ void tacc_compile_top_decl(struct tacc_compiler *compiler,
     struct tacc_init_declarator_list_entry *entry;
     struct tacc_init_declarator *declarator;
     uint32_t data_name;
-    tacc_bool new_obj;
 
     if (decl->kind == DECL_FUNCTION_DEF) {
         tacc_compile_function_def(compiler, decl, ctx);
@@ -585,7 +583,7 @@ void tacc_compile_top_decl(struct tacc_compiler *compiler,
         declarator = entry->content;
         derived_type = tacc_eval_declarator(ctx, type, declarator->declarator);
         global_object = tacc_compile_declare(
-            compiler, derived_type, data_name, decl->storage_class, &new_obj);
+            compiler, derived_type, data_name, decl->storage_class);
 
         if (derived_type->kind == TYK_FN) {
             tacc_assert(ASSERT_DIAG,
@@ -594,19 +592,17 @@ void tacc_compile_top_decl(struct tacc_compiler *compiler,
             continue;
         }
 
-        if (declarator->initializer != NULL) {
-            tacc_assert(ASSERT_DIAG,
-                        new_obj || global_object->is_tentative,
-                        "two initializers for global object");
-        }
-
         if (declarator->initializer == NULL) {
-            if (decl->storage_class != STORAGE_EXTERN) {
-                global_object->is_tentative = 1;
+            if (decl->storage_class != STORAGE_EXTERN &&
+                !global_object->seen_definition) {
                 tacc_global_object_list_push(compiler->maybe_tentative_globals,
                                              global_object);
             }
         } else {
+            tacc_assert(ASSERT_DIAG,
+                        !global_object->seen_definition,
+                        "two initializers for global object");
+            global_object->seen_definition = 1;
             tacc_compile_data(compiler,
                               derived_type,
                               tacc_get_name(compiler->namespaces, data_name),
@@ -664,7 +660,7 @@ void tacc_compile_coda(struct tacc_compiler *compiler) {
          i = i + 1) {
         entry =
             tacc_global_object_list_get(compiler->maybe_tentative_globals, i);
-        if (!entry->content->is_tentative) {
+        if (entry->content->seen_definition) {
             /* defined after being initially tentative */
             continue;
         }

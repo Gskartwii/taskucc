@@ -19,10 +19,10 @@ struct tacc_global_object {
      */
     tacc_bool is_enumerator;
     /*
-     * If is_tentative is true, the compiler has only seen a tentative
-     * definition so far.
+     * If seen_definition is false, the compiler has only seen at most a
+     * tentative definition so far.
      */
-    tacc_bool is_tentative;
+    tacc_bool seen_definition;
     union {
         /* For an enumerator, its value. */
         struct tacc_u64 *enumerator_value;

@@ -58,11 +58,11 @@ void tacc_compile_top_decl(struct tacc_compiler *compiler,
                            struct tacc_eval_context *ctx);
 
 /* Declare a new global object. */
-struct tacc_global_object *tacc_compile_declare(struct tacc_compiler *compiler,
-                                                struct tacc_type *derived_type,
-                                                uint32_t name,
-                                                enum tacc_storage_class storage,
-                                                tacc_bool *made_new);
+struct tacc_global_object *
+tacc_compile_declare(struct tacc_compiler *compiler,
+                     struct tacc_type *derived_type,
+                     uint32_t name,
+                     enum tacc_storage_class storage);
 
 /*
  * Emit code for an asm directive, implicitly inserting a newline and `.` before
