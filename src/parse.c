@@ -1810,6 +1810,7 @@ tacc_parse_declarator(struct tacc_tok_iter *iter,
                       enum tacc_declaration_context context) {
     struct tacc_declarator *declarator;
     struct tacc_declarator *sub;
+    struct tacc_untagged_ident *existing_declarator;
     size_t indirection_level;
     size_t i;
     struct pp_tok *tok;
@@ -1826,8 +1827,19 @@ tacc_parse_declarator(struct tacc_tok_iter *iter,
     tok = tacc_tok_iter_peek(iter);
     if (tok->kind == TOK_IDENT) {
         tok = tacc_tok_iter_next(iter);
-        i = tacc_parse_registry_intern(registry,
-                                       tacc_dynstring_clone(tok->str));
+
+        i = 0;
+        if (context != DECL_CONTEXT_STRUCT_FIELD) {
+            existing_declarator = tacc_parse_registry_lookup_untagged(
+                registry, tacc_dynstring_as_str(tok->str));
+            if (existing_declarator != NULL) {
+                i = existing_declarator->name_ref;
+            }
+        }
+        if (i == 0) {
+            i = tacc_parse_registry_intern(registry,
+                                           tacc_dynstring_clone(tok->str));
+        }
 
         /*
          * Being a declarator, creates a new ident in this scope. The consumer
