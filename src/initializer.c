@@ -312,17 +312,19 @@ static tacc_bool tacc_init_position_advance(struct tacc_init_eval_ctx *ctx,
     size_t depth;
 
     while (1) {
+        depth = tacc_init_position_list_len(ctx->position);
+        if (depth <= min_depth) {
+            /* end of object */
+            return 1;
+        }
+
         position = tacc_init_position_list_pop(ctx->position);
         last_position_in_parent = position->position_in_parent;
         last_offset = position->start_offset;
         tacc_init_position_free(position);
         position = NULL;
+        depth = depth - 1;
 
-        depth = tacc_init_position_list_len(ctx->position);
-        if (depth < min_depth) {
-            /* end of object */
-            return 1;
-        }
         entry = tacc_init_position_list_get(ctx->position, depth - 1);
         ty = entry->content->type;
         if (ty->kind == TYK_ARRAY || ty->kind == TYK_INCOMPLETE_ARRAY) {
