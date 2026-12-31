@@ -197,6 +197,12 @@ tacc_bool tacc_int_type_has_compatible_repr(struct tacc_type *a,
 }
 
 tacc_bool tacc_type_is_compatible(struct tacc_type *a, struct tacc_type *b) {
+    struct tacc_function_type *a_fn;
+    struct tacc_function_type *b_fn;
+    struct tacc_type_list_entry *a_entry;
+    struct tacc_type_list_entry *b_entry;
+    size_t i;
+
     if (a == b) {
         return 1;
     }
@@ -207,10 +213,38 @@ tacc_bool tacc_type_is_compatible(struct tacc_type *a, struct tacc_type *b) {
         return tacc_type_is_compatible(a->extra.pointer.pointee,
                                        b->extra.pointer.pointee);
     }
+    if (a->kind == TYK_FN) {
+        if (b->kind != TYK_FN) {
+            return 0;
+        }
+        a_fn = a->extra.function;
+        b_fn = a->extra.function;
+        if (!tacc_type_is_compatible(a_fn->return_type, b_fn->return_type)) {
+            return 0;
+        }
+        if (a_fn->param_types == NULL || b_fn->param_types == NULL) {
+            return 1;
+        }
+        if (a_fn->is_vararg != b_fn->is_vararg) {
+            return 0;
+        }
+        if (tacc_type_list_len(a_fn->param_types) !=
+            tacc_type_list_len(b_fn->param_types)) {
+            return 0;
+        }
+        for (i = 0; i < tacc_type_list_len(a_fn->param_types); i = i + 1) {
+            a_entry = tacc_type_list_get(a_fn->param_types, i);
+            b_entry = tacc_type_list_get(b_fn->param_types, i);
+            if (!tacc_type_is_compatible(a_entry->content, b_entry->content)) {
+                return 0;
+            }
+        }
+        return 1;
+    }
     tacc_assert(ASSERT_TODO,
                 tacc_type_is_arithmetic(a),
                 "compatibility of non-arithmetic types");
-    return 1;
+    return 0;
 }
 
 enum tacc_int_rank tacc_type_rank(enum tacc_type_kind kind) {
