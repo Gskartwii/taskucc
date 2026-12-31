@@ -607,8 +607,13 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
         return tacc_get_basic_type(ctx->basic_types, TYK_SINT);
 
     case EX_ADDROF:
-        tacc_assert(ASSERT_TODO, 0, "ampersand type-eval");
-        break;
+        tacc_assert(ASSERT_DIAG,
+                    op1_maybe_lval->kind == TYK_LVALUE,
+                    "taking address of non-lvalue");
+        tacc_assert(ASSERT_DIAG,
+                    op1_maybe_lval->extra.lvalue->bitfield_size == 0,
+                    "taking address of bitfield");
+        return tacc_type_to_pointer(ctx->target->pointer_ty, op1_type, 1);
 
     case EX_CAST:
         ty = tacc_eval_declarator(
