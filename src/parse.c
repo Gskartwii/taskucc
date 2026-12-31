@@ -217,6 +217,22 @@ static tacc_bool tacc_parse_registry_tag_defined_here(
     return 0;
 }
 
+static tacc_bool tacc_parse_registry_ident_defined_here(
+    struct tacc_parse_registry *registry, char *name) {
+    struct tacc_ident_scope_list_entry *scope_entry;
+    struct tacc_untagged_ident_list_entry *ident_entry;
+    struct tacc_ident_scope *scope;
+
+    scope_entry = tacc_ident_scope_list_get(
+        registry->scopes, tacc_ident_scope_list_len(registry->scopes) - 1);
+    scope = scope_entry->content;
+    ident_entry = tacc_untagged_ident_list_get(scope->untagged_idents, name);
+    if (ident_entry != NULL) {
+        return 1;
+    }
+    return 0;
+}
+
 static tacc_bool
 tacc_tok_is_decl_specifier(struct pp_tok *tok,
                            struct tacc_parse_registry *registry,
@@ -1830,9 +1846,10 @@ tacc_parse_declarator(struct tacc_tok_iter *iter,
 
         i = 0;
         if (context != DECL_CONTEXT_STRUCT_FIELD) {
-            existing_declarator = tacc_parse_registry_lookup_untagged(
-                registry, tacc_dynstring_as_str(tok->str));
-            if (existing_declarator != NULL) {
+            if (tacc_parse_registry_ident_defined_here(
+                    registry, tacc_dynstring_as_str(tok->str))) {
+                existing_declarator = tacc_parse_registry_lookup_untagged(
+                    registry, tacc_dynstring_as_str(tok->str));
                 i = existing_declarator->name_ref;
             }
         }
