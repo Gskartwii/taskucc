@@ -799,15 +799,10 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
         op1_type = op1_type->extra.pointer.pointee;
         /* fallthrough */
     case EX_MEMBER:
-        if (op1_type->kind == TYK_STRUCT) {
-            fields = op1_type->extra.structure->fields;
-        } else {
-            tacc_assert(
-                ASSERT_DIAG,
-                op1_type->kind == TYK_UNION,
-                "member taken of value that is not an union nor a struct");
-            fields = op1_type->extra.onion->fields;
-        }
+        tacc_assert(ASSERT_DIAG,
+                    op1_type->kind == TYK_STRUCT || op1_type->kind == TYK_UNION,
+                    "member taken of value that is not an union nor a struct");
+        fields = op1_type->extra.structure->fields;
         field = tacc_field_list_find(
             fields, tacc_dynstring_as_str(expr->extra.field_name));
         tacc_assert(ASSERT_DIAG,
@@ -816,7 +811,11 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
                     tacc_dynstring_as_str(expr->extra.field_name));
         tacc_assert(
             ASSERT_TODO, !field->is_bitfield, "typeof applied to bitfield");
-        return tacc_type_to_lvalue(ctx->target->pointer_ty, field->type);
+        if (op1_maybe_lval->kind == TYK_LVALUE || expr->kind == EX_PTR_MEMBER) {
+            return tacc_type_to_lvalue(ctx->target->pointer_ty, field->type);
+        } else {
+            return field->type;
+        }
 
     case EX_COMPOUND_LIT:
         tacc_assert(ASSERT_TODO, 0, "compound-lit type-eval");
@@ -1408,8 +1407,8 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
     }
     return NULL;
 }
-static void tacc_struct_push_field(struct tacc_struct_type *ty,
-                                   struct tacc_field *field) {
+static void tacc_eval_push_field(struct tacc_struct_union_type *ty,
+                                 struct tacc_field *field) {
     size_t alignment;
 
     alignment = tacc_type_alignment_p2(field->type);
@@ -1419,32 +1418,14 @@ static void tacc_struct_push_field(struct tacc_struct_type *ty,
 
     tacc_field_list_push(ty->fields, field);
 }
-static void tacc_union_push_field(struct tacc_union_type *ty,
-                                  struct tacc_field *field) {
-    size_t alignment;
-    size_t size;
 
-    alignment = tacc_type_alignment_p2(field->type);
-    size = tacc_type_size(field->type);
-    if (alignment > ty->alignment_p2) {
-        ty->alignment_p2 = alignment;
-    }
-    if (size > ty->size) {
-        ty->size = size;
-    }
-
-    tacc_field_list_push(ty->fields, field);
-}
-
-static struct tacc_struct_type *
+static struct tacc_struct_union_type *
 tacc_eval_struct(struct tacc_eval_context *ctx,
                  struct tacc_struct_decl_list *struct_fields) {
     struct tacc_struct_decl_list_entry *entry;
     struct tacc_struct_declarator_list_entry *declarator_entry;
-    struct tacc_struct_type *ty;
+    struct tacc_struct_union_type *ty;
     struct tacc_field *field;
-    struct tacc_field_list *sub_fields;
-    struct tacc_field_list_entry *sub_field_entry;
     struct tacc_type *base_ty;
     struct tacc_type *adjusted_ty;
     struct tacc_val *val;
@@ -1452,12 +1433,10 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
     size_t j;
     size_t unit_width;
     size_t bit_offset;
-    size_t sub_alignment;
-    size_t sub_size;
     size_t storage_offset;
     tacc_bool seen_flex_array;
 
-    ty = tacc_struct_type_new();
+    ty = tacc_struct_union_type_new();
     bit_offset = 0;
     seen_flex_array = 0;
     for (i = 0; i < tacc_struct_decl_list_len(struct_fields); i = i + 1) {
@@ -1465,36 +1444,25 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
         base_ty = tacc_eval_type(ctx, entry->content->base_type);
 
         if (tacc_struct_declarator_list_len(entry->content->declarators) == 0) {
-            sub_alignment = tacc_type_alignment_p2(base_ty);
-            sub_size = tacc_type_size(base_ty);
-            if (base_ty->kind == TYK_STRUCT) {
-                sub_fields = base_ty->extra.structure->fields;
-                tacc_free(base_ty->extra.structure);
-                base_ty->extra.structure = NULL;
-            } else if (base_ty->kind == TYK_UNION) {
-                sub_fields = base_ty->extra.onion->fields;
-                tacc_free(base_ty->extra.onion);
-                base_ty->extra.onion = NULL;
-            } else {
+            if (base_ty->kind != TYK_STRUCT && base_ty->kind != TYK_UNION) {
+                tacc_assert(
+                    ASSERT_TODO, 0, "assert empty declaration constraints");
                 continue;
             }
-            /* anonymous member, extract it out */
-            if (sub_alignment > ty->alignment_p2) {
-                ty->alignment_p2 = sub_alignment;
+            if (base_ty->name_ref != 0) {
+                /* not an anonymous member */
+                continue;
             }
-            bit_offset = tacc_align_up(bit_offset, 3 + sub_alignment);
 
-            for (j = 0; j < tacc_field_list_len(sub_fields); j = j + 1) {
-                sub_field_entry = tacc_field_list_get(sub_fields, j);
-                sub_field_entry->content->offset =
-                    sub_field_entry->content->offset + bit_offset;
-                tacc_field_list_push(ty->fields, sub_field_entry->content);
-            }
             bit_offset =
-                tacc_align_up(bit_offset + 8 * sub_size, 3 + sub_alignment);
-
-            tacc_dynarray_free(sub_fields->list);
-            tacc_free(sub_fields);
+                tacc_align_up(bit_offset, 3 + tacc_type_alignment_p2(base_ty));
+            /* C11 anonymous struct member */
+            field = tacc_field_new();
+            field->type = base_ty;
+            field->name = NULL;
+            field->offset = bit_offset >> ((unsigned) 3);
+            tacc_eval_push_field(ty, field);
+            bit_offset = bit_offset + (tacc_type_size(base_ty) << 3);
             continue;
         }
 
@@ -1528,7 +1496,7 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
                     bit_offset, 3 + tacc_type_alignment_p2(adjusted_ty));
                 if (field != NULL) {
                     field->offset = bit_offset >> ((unsigned) 3);
-                    tacc_struct_push_field(ty, field);
+                    tacc_eval_push_field(ty, field);
                 }
 
                 if (adjusted_ty->kind == TYK_INCOMPLETE_ARRAY) {
@@ -1582,7 +1550,7 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
                     field->offset = storage_offset >> 3;
                     field->bit_offset = bit_offset - storage_offset;
                     field->bit_width = val->value.int_value->low;
-                    tacc_struct_push_field(ty, field);
+                    tacc_eval_push_field(ty, field);
                 }
                 bit_offset = bit_offset + val->value.int_value->low;
                 tacc_val_free(val);
@@ -1594,22 +1562,48 @@ tacc_eval_struct(struct tacc_eval_context *ctx,
     return ty;
 }
 
-static struct tacc_union_type *
+static struct tacc_struct_union_type *
 tacc_eval_union(struct tacc_eval_context *ctx,
                 struct tacc_struct_decl_list *struct_fields) {
     struct tacc_struct_decl_list_entry *entry;
     struct tacc_struct_declarator_list_entry *declarator_entry;
-    struct tacc_union_type *ty;
+    struct tacc_struct_union_type *ty;
     struct tacc_field *field;
     struct tacc_type *base_ty;
     struct tacc_type *adjusted_ty;
     size_t i;
     size_t j;
 
-    ty = tacc_union_type_new();
+    ty = tacc_struct_union_type_new();
     for (i = 0; i < tacc_struct_decl_list_len(struct_fields); i = i + 1) {
         entry = tacc_struct_decl_list_get(struct_fields, i);
         base_ty = tacc_eval_type(ctx, entry->content->base_type);
+
+        if (tacc_struct_declarator_list_len(entry->content->declarators) == 0) {
+            if (base_ty->kind != TYK_STRUCT && base_ty->kind != TYK_UNION) {
+                tacc_assert(
+                    ASSERT_TODO, 0, "assert empty declaration constraints");
+                continue;
+            }
+            if (base_ty->name_ref != 0) {
+                /* not an anonymous member */
+                continue;
+            }
+
+            /* C11 anonymous struct member */
+            field = tacc_field_new();
+            field->type = base_ty;
+            field->name = NULL;
+            field->offset = 0;
+            tacc_eval_push_field(ty, field);
+
+            if (ty->size < tacc_type_size(base_ty)) {
+                ty->size = tacc_type_size(base_ty);
+            }
+
+            continue;
+        }
+
         for (j = 0;
              j < tacc_struct_declarator_list_len(entry->content->declarators);
              j = j + 1) {
@@ -1623,8 +1617,11 @@ tacc_eval_union(struct tacc_eval_context *ctx,
                 ctx->namespaces,
                 tacc_declarator_name(declarator_entry->content->underlying));
             field->offset = 0;
+            if (ty->size < tacc_type_size(adjusted_ty)) {
+                ty->size = tacc_type_size(adjusted_ty);
+            }
             if (declarator_entry->content->bitfield_size == NULL) {
-                tacc_union_push_field(ty, field);
+                tacc_eval_push_field(ty, field);
                 continue;
             } else {
                 tacc_assert(ASSERT_TODO, 0, "evaluate bitfields in unions");
@@ -1815,11 +1812,7 @@ struct tacc_type *tacc_eval_type(struct tacc_eval_context *ctx,
                                                     base_type,
                                                     &is_forward_declare);
             if (is_forward_declare) {
-                if (base_type == TYK_STRUCT) {
-                    ty->extra.structure = NULL;
-                } else {
-                    ty->extra.onion = NULL;
-                }
+                ty->extra.structure = NULL;
             }
         } else {
             ty = tacc_type_new();
@@ -1828,7 +1821,7 @@ struct tacc_type *tacc_eval_type(struct tacc_eval_context *ctx,
                 ty->extra.structure =
                     tacc_eval_struct(ctx, type->extra.struct_fields);
             } else {
-                ty->extra.onion =
+                ty->extra.structure =
                     tacc_eval_union(ctx, type->extra.struct_fields);
             }
             if (type->name_ref != 0) {

@@ -1081,23 +1081,20 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
             }
         }
 
-        if (ty->kind == TYK_UNION) {
-            field = tacc_field_list_find(
-                ty->extra.onion->fields,
-                tacc_dynstring_as_str(expr->extra.field_name));
-        } else {
-            tacc_assert(ASSERT_DIAG,
-                        ty->kind == TYK_STRUCT,
-                        "taking member of non-struct/non-union");
-            field = tacc_field_list_find(
-                ty->extra.structure->fields,
-                tacc_dynstring_as_str(expr->extra.field_name));
-        }
+        tacc_assert(ASSERT_DIAG,
+                    ty->kind == TYK_STRUCT || ty->kind == TYK_UNION,
+                    "taking member of non-struct/non-union");
+        field =
+            tacc_field_list_find(ty->extra.structure->fields,
+                                 tacc_dynstring_as_str(expr->extra.field_name));
         tacc_assert(ASSERT_DIAG,
                     field != NULL,
                     "no such field: %s",
                     tacc_dynstring_as_str(expr->extra.field_name));
-        tacc_cg_const_sint(state, (int) (field->offset));
+        tacc_cg_const_sint(state,
+                           tacc_field_list_find_offset(
+                               ty->extra.structure->fields,
+                               tacc_dynstring_as_str(expr->extra.field_name)));
         tacc_target_cg_binop(
             state,
             EX_ADD,

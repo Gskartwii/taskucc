@@ -1624,7 +1624,7 @@ tacc_target_new_va_list_type(struct tacc_namespaces *namespaces) {
     ty = tacc_type_new();
     tacc_type_list_push(namespaces->anonymous_types, ty);
     ty->kind = TYK_STRUCT;
-    ty->extra.structure = tacc_struct_type_new();
+    ty->extra.structure = tacc_struct_union_type_new();
     ty->extra.structure->alignment_p2 = 3;
     ty->extra.structure->size = 32;
     fields = ty->extra.structure->fields;

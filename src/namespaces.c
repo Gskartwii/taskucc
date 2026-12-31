@@ -1,5 +1,4 @@
 #include "namespaces.h"
-#include "machine.h"
 
 static struct tacc_named_type *tacc_named_type_new(void) {
     struct tacc_named_type *named_type;
@@ -176,20 +175,12 @@ struct tacc_type *tacc_ns_add_new_named_type_or_bind(
                 existing->kind == ty->kind,
                 "type tag for %s is incompatible with previous tagged type",
                 name);
-    if (ty->kind == TYK_STRUCT) {
-        tacc_assert(ASSERT_DIAG,
-                    existing->extra.structure == NULL,
-                    "struct %s redefined",
-                    name);
-        existing->extra.structure = ty->extra.structure;
-        ty->extra.structure = NULL;
-    } else {
-        tacc_assert(ASSERT_DIAG,
-                    existing->extra.onion == NULL,
-                    "union %s redefined",
-                    name);
-        existing->extra.onion = ty->extra.onion;
-    }
+    tacc_assert(ASSERT_DIAG,
+                existing->extra.structure == NULL,
+                "tagged type %s redefined",
+                name);
+    existing->extra.structure = ty->extra.structure;
+    ty->extra.structure = NULL;
     tacc_type_free(ty);
 
     return existing;

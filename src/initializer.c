@@ -192,13 +192,10 @@ static void tacc_init_dig_to_scalar(struct tacc_init_eval_ctx *ctx,
                  */
                 tacc_init_emit_clear(
                     entry->content->type, position->start_offset, ctx);
-
-                field_entry = tacc_field_list_get(
-                    entry->content->type->extra.onion->fields, 0);
-            } else {
-                field_entry = tacc_field_list_get(
-                    entry->content->type->extra.structure->fields, 0);
             }
+
+            field_entry = tacc_field_list_get(
+                entry->content->type->extra.structure->fields, 0);
             position->type = field_entry->content->type;
         }
         tacc_init_position_list_push(ctx->position, position);
@@ -259,26 +256,25 @@ static void tacc_init_position_update(struct tacc_designator_list *chain,
              * entries, especially those that might have pointers
              */
             tacc_init_emit_clear(ty, position->start_offset, ctx);
-
-            field = tacc_field_list_find(
-                ty->extra.onion->fields,
-                tacc_dynstring_as_str(
-                    designator_entry->content->designator.name));
-        } else {
-            field = tacc_field_list_find(
-                ty->extra.structure->fields,
-                tacc_dynstring_as_str(
-                    designator_entry->content->designator.name));
         }
+        field = tacc_field_list_find(
+            ty->extra.structure->fields,
+            tacc_dynstring_as_str(designator_entry->content->designator.name));
         tacc_assert(
             ASSERT_DIAG, field != NULL, "designated field not found type");
         tacc_assert(
             ASSERT_TODO, !field->is_bitfield, "bitfield in initializer");
-        ty = field->type;
         position = tacc_init_position_new();
-        position->start_offset = position->start_offset + (int) (field->offset);
-        position->type = ty;
+        position->start_offset =
+            position->start_offset +
+            tacc_field_list_find_offset(
+                ty->extra.structure->fields,
+                tacc_dynstring_as_str(
+                    designator_entry->content->designator.name));
+        position->type = field->type;
         tacc_init_position_list_push(ctx->position, position);
+
+        ty = field->type;
     }
 }
 

@@ -73,9 +73,8 @@ size_t tacc_type_size(struct tacc_type *type) {
     case TYK_LVALUE:
         return type->extra.lvalue->repr->bit_width >> ((unsigned) 3);
     case TYK_STRUCT:
-        return type->extra.structure->size;
     case TYK_UNION:
-        return type->extra.onion->size;
+        return type->extra.structure->size;
     case TYK_ENUM:
         return tacc_type_size(type->extra.enumeration->underlying_type);
     case TYK_ARRAY:
@@ -123,9 +122,8 @@ size_t tacc_type_alignment_p2(struct tacc_type *type) {
     case TYK_LVALUE:
         return type->extra.lvalue->repr->alignment_p2;
     case TYK_STRUCT:
-        return type->extra.structure->alignment_p2;
     case TYK_UNION:
-        return type->extra.onion->alignment_p2;
+        return type->extra.structure->alignment_p2;
     case TYK_ENUM:
         return tacc_type_alignment_p2(type->extra.enumeration->underlying_type);
     case TYK_ARRAY:
@@ -268,13 +266,7 @@ enum tacc_type_kind tacc_type_to_unsigned(enum tacc_type_kind kind) {
     }
 }
 
-void tacc_struct_type_free(struct tacc_struct_type *type) {
-    tacc_field_list_free(type->fields);
-    tacc_free(type->fields);
-    tacc_free(type);
-}
-
-void tacc_union_type_free(struct tacc_union_type *type) {
+void tacc_struct_union_type_free(struct tacc_struct_union_type *type) {
     tacc_field_list_free(type->fields);
     tacc_free(type->fields);
     tacc_free(type);
@@ -299,13 +291,9 @@ void tacc_type_free(struct tacc_type *type) {
         tacc_function_type_free(type->extra.function);
         break;
     case TYK_STRUCT:
-        if (type->extra.structure != NULL) {
-            tacc_struct_type_free(type->extra.structure);
-        }
-        break;
     case TYK_UNION:
-        if (type->extra.onion != NULL) {
-            tacc_union_type_free(type->extra.onion);
+        if (type->extra.structure != NULL) {
+            tacc_struct_union_type_free(type->extra.structure);
         }
         break;
     case TYK_ENUM:
@@ -333,6 +321,7 @@ struct tacc_type *tacc_type_new(void) {
 
     type = tacc_malloc(sizeof(struct tacc_type));
     type->kind = TYK_SINT;
+    type->name_ref = 0;
     type->derived_types = tacc_type_list_new();
     type->derived_ptr = NULL;
     type->derived_lvalue = NULL;
@@ -612,21 +601,10 @@ struct tacc_enumeration_type *tacc_enumeration_type_new(void) {
     return type;
 }
 
-struct tacc_struct_type *tacc_struct_type_new(void) {
-    struct tacc_struct_type *type;
+struct tacc_struct_union_type *tacc_struct_union_type_new(void) {
+    struct tacc_struct_union_type *type;
 
-    type = tacc_malloc(sizeof(struct tacc_struct_type));
-    type->alignment_p2 = 0;
-    type->size = 0;
-    type->fields = tacc_field_list_new();
-
-    return type;
-}
-
-struct tacc_union_type *tacc_union_type_new(void) {
-    struct tacc_union_type *type;
-
-    type = tacc_malloc(sizeof(struct tacc_union_type));
+    type = tacc_malloc(sizeof(struct tacc_struct_union_type));
     type->alignment_p2 = 0;
     type->size = 0;
     type->fields = tacc_field_list_new();
@@ -662,10 +640,20 @@ void tacc_field_free(struct tacc_field *field) {
 struct tacc_field *tacc_field_list_find(struct tacc_field_list *list,
                                         char *field_name) {
     struct tacc_field_list_entry *field_entry;
+    struct tacc_field *found;
     size_t i;
 
     for (i = 0; i < tacc_field_list_len(list); i = i + 1) {
         field_entry = tacc_field_list_get(list, i);
+        if (field_entry->content->name == NULL) {
+            found = tacc_field_list_find(
+                field_entry->content->type->extra.structure->fields,
+                field_name);
+            if (found != NULL) {
+                return found;
+            }
+            continue;
+        }
         if (!strcmp(tacc_dynstring_as_str(field_entry->content->name),
                     field_name)) {
             return field_entry->content;
@@ -673,6 +661,32 @@ struct tacc_field *tacc_field_list_find(struct tacc_field_list *list,
     }
 
     return NULL;
+}
+
+int tacc_field_list_find_offset(struct tacc_field_list *list,
+                                char *field_name) {
+    struct tacc_field_list_entry *field_entry;
+    int found;
+    size_t i;
+
+    for (i = 0; i < tacc_field_list_len(list); i = i + 1) {
+        field_entry = tacc_field_list_get(list, i);
+        if (field_entry->content->name == NULL) {
+            found = tacc_field_list_find_offset(
+                field_entry->content->type->extra.structure->fields,
+                field_name);
+            if (found != -1) {
+                return (int) (field_entry->content->offset) + found;
+            }
+            continue;
+        }
+        if (!strcmp(tacc_dynstring_as_str(field_entry->content->name),
+                    field_name)) {
+            return (int) (field_entry->content->offset);
+        }
+    }
+
+    return -1;
 }
 
 tacc_bool tacc_type_kind_needs_promotions(enum tacc_type_kind kind) {

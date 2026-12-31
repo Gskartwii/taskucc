@@ -129,7 +129,8 @@ struct tacc_enumeration_type {
 struct tacc_field {
     /*
      * Offset, in bytes, from the start of the object to the start of this
-     * field.
+     * field. For anonymous fields, this is the offset as calculated from the
+     * innermost anonymous struct/union.
      */
     size_t offset;
     /* If true, the field is stored as a bit-field. */
@@ -165,24 +166,13 @@ DECL_DYNARRAY_OVER(tacc_field_list,
                    tacc_field_list_free)
 
 /* Structure type. */
-struct tacc_struct_type {
-    /* log2(the required alignment of the structure). */
+struct tacc_struct_union_type {
+    /* log2(the required alignment of the type). */
     size_t alignment_p2;
-    /* The size of the structure, in bytes. */
+    /* The size of the type, in bytes. */
     size_t size;
 
-    /* Information about the fields of the structure. */
-    struct tacc_field_list *fields;
-};
-
-/* Union type. */
-struct tacc_union_type {
-    /* log2(the required alignment of the union). */
-    size_t alignment_p2;
-    /* The size of the union, in bytes. */
-    size_t size;
-
-    /* Information about the fields of the union. */
+    /* Information about the fields of the type. */
     struct tacc_field_list *fields;
 };
 
@@ -226,11 +216,10 @@ struct tacc_type {
         /* For TYK_ENUM, further information about the enumeration type. */
         struct tacc_enumeration_type *enumeration;
 
-        /* For TYK_STRUCT, further information about the structure type. */
-        struct tacc_struct_type *structure;
+        /* For TYK_STRUCT and TYK_UNION, further information about the type. */
+        struct tacc_struct_union_type *structure;
 
         /* For TYK_UNION, further information about the union type. */
-        struct tacc_union_type *onion;
 
         struct {
             /* For TYK_PTR, the type pointed at. */
@@ -311,8 +300,7 @@ struct tacc_type *tacc_type_new(void);
 struct tacc_array_type *tacc_array_type_new(void);
 struct tacc_function_type *tacc_function_type_new(void);
 struct tacc_enumeration_type *tacc_enumeration_type_new(void);
-struct tacc_struct_type *tacc_struct_type_new(void);
-struct tacc_union_type *tacc_union_type_new(void);
+struct tacc_struct_union_type *tacc_struct_union_type_new(void);
 struct tacc_field *tacc_field_new(void);
 
 /*
@@ -321,6 +309,15 @@ struct tacc_field *tacc_field_new(void);
  */
 struct tacc_field *tacc_field_list_find(struct tacc_field_list *list,
                                         char *name);
+/*
+ * Find a named field in a field list and return its offset from the start of
+ * the object. This is equivalent to tacc_field_list_find(list, name)->offset,
+ * except if we need to dig through anonymous fields.
+ *
+ * If the field cannot be found, returns -1.
+ */
+int tacc_field_list_find_offset(struct tacc_field_list *list, char *name);
+
 /* Get information about a primitive type. */
 struct tacc_type *tacc_get_basic_type(struct tacc_type_list *basic_types,
                                       enum tacc_type_kind kind);
@@ -431,8 +428,7 @@ void tacc_type_free(struct tacc_type *type);
 void tacc_array_type_free(struct tacc_array_type *type);
 void tacc_function_type_free(struct tacc_function_type *type);
 void tacc_enumeration_type_free(struct tacc_enumeration_type *type);
-void tacc_struct_type_free(struct tacc_struct_type *type);
-void tacc_union_type_free(struct tacc_union_type *type);
+void tacc_struct_union_type_free(struct tacc_struct_union_type *type);
 void tacc_field_free(struct tacc_field *field);
 
 #endif
