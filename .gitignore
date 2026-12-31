@@ -1,6 +1,8 @@
 /result*
 /res-src
-*.o
+/*.o
+/*.i
+/*.s
 tasku
 /test.h
 /gmon.out
