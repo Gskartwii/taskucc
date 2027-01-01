@@ -16,7 +16,7 @@ struct tacc_ptr_val {
     /*
      * For a string literal, the bytes of the entire string excluding its
      * implicit NULL pointer. Otherwise, the name of the addressed object or
-     * function.
+     * function. Borrowed.
      */
     struct tacc_string *str;
     /* Offset, in bytes, from the start of the pointed object. */

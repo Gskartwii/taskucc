@@ -265,9 +265,6 @@ struct tacc_val *tacc_val_from_int(int value, struct tacc_type *ty) {
 }
 
 void tacc_ptr_val_free(struct tacc_ptr_val *ptr_val) {
-    if (ptr_val->str != NULL && !ptr_val->is_string_literal) {
-        tacc_dynstring_free(ptr_val->str);
-    }
     tacc_free(ptr_val->offset);
     tacc_free(ptr_val);
 }
@@ -1021,9 +1018,7 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         break;
     case EX_STRING_LIT:
         l_result = tacc_val_new();
-        l_result->type = tacc_type_to_array(
-            tacc_get_basic_type(ctx->basic_types, TYK_CHAR),
-            (uint32_t) (tacc_dynstring_len(expr->extra.string_literal)));
+        l_result->type = tacc_eval_result_type(expr, NULL, NULL, NULL, ctx);
         l_result->value.string_literal =
             tacc_dynstring_clone(expr->extra.string_literal);
 
@@ -1036,13 +1031,19 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         if (obj == NULL) {
             break;
         }
-        if (!obj->is_enumerator) {
-            break;
-        }
         l_result = tacc_val_new();
-        l_result->type = sint_ty;
-        l_result->value.int_value = tacc_u64_new();
-        tacc_u64_copy(l_result->value.int_value, obj->extra.enumerator_value);
+        if (obj->is_enumerator) {
+            l_result->type = sint_ty;
+            l_result->value.int_value = tacc_u64_new();
+            tacc_u64_copy(l_result->value.int_value,
+                          obj->extra.enumerator_value);
+            return l_result;
+        }
+        l_result->type =
+            tacc_type_to_lvalue(ctx->target->pointer_ty, obj->extra.obj_type);
+        l_result->value.ptr_value = tacc_ptr_val_new();
+        l_result->value.ptr_value->str =
+            tacc_get_name(ctx->namespaces, obj->name_ref);
         return l_result;
     case EX_ADD:
         l_result = tacc_expr_const_eval(expr->op1, ctx);
@@ -1348,8 +1349,13 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         tacc_val_free(r_result);
         return tacc_val_from_int(0, sint_ty);
     case EX_ADDROF:
-        tacc_assert(ASSERT_TODO, 0, "ampersand consteval");
-        break;
+        l_result = tacc_expr_const_eval(expr->op1, ctx);
+        if (l_result == NULL) {
+            return NULL;
+        }
+        l_result->type =
+            tacc_eval_result_type(expr, l_result->type, NULL, NULL, ctx);
+        return l_result;
     case EX_CAST:
         tacc_assert(ASSERT_TODO, 0, "(_)_ consteval");
         break;
