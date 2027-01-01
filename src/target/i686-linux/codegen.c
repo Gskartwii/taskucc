@@ -452,7 +452,7 @@ void tacc_target_cg_addrof_scratch(struct tacc_cg_state *state,
 }
 
 static tacc_bool tacc_target_type_fits_in_single_reg(struct tacc_type *ty) {
-    if (ty->kind == TYK_PTR) {
+    if (ty->kind == TYK_PTR || ty->kind == TYK_LVALUE) {
         return 1;
     }
     if (tacc_type_is_integral(ty)) {
