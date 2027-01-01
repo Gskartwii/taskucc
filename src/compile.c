@@ -217,9 +217,12 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
                     is_integral || entry->content->as_type->kind == TYK_PTR,
                     "non-integral/pointer static initializers");
 
-        val = tacc_expr_const_eval(entry->content->stored.stored_expr, ctx);
+        val = tacc_expr_const_eval(entry->content->stored.stored_expr, ctx, 1);
         tacc_assert(
             ASSERT_DIAG, val != NULL, "non-constant static initializer");
+        tacc_assert(ASSERT_DIAG,
+                    val->type->kind != TYK_LVALUE,
+                    "lvalue is not a static initializer");
 
         if (is_integral) {
             tacc_val_convert(val, entry->content->as_type);

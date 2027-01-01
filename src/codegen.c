@@ -872,7 +872,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
 
     switch (expr->kind) {
     case EX_INT_LIT:
-        val = tacc_expr_const_eval(expr, state->eval_ctx);
+        val = tacc_expr_const_eval(expr, state->eval_ctx, 1);
         tacc_target_cg_int(state, val);
         slot = tacc_cg_get_top(state);
         slot->ty = val->type;
@@ -1792,7 +1792,7 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
             state->switch_stack,
             tacc_cg_switch_list_len(state->switch_stack) - 1);
         switch_case = tacc_cg_switch_case_new();
-        val = tacc_expr_const_eval(statement->extra.expr, state->eval_ctx);
+        val = tacc_expr_const_eval(statement->extra.expr, state->eval_ctx, 1);
         tacc_assert(ASSERT_DIAG,
                     val != NULL,
                     "case discriminator is not an integer constant");

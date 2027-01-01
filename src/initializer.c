@@ -222,7 +222,8 @@ static void tacc_init_position_update(struct tacc_designator_list *chain,
         if (designator_entry->content->designator_kind == DESIGNATOR_EXPR) {
             val =
                 tacc_expr_const_eval(designator_entry->content->designator.expr,
-                                     ctx->const_eval_ctx);
+                                     ctx->const_eval_ctx,
+                                     1);
             tacc_assert(ASSERT_DIAG,
                         tacc_val_is_integral(val),
                         "designator expression must be an integer constant");

@@ -103,7 +103,8 @@ struct tacc_val *tacc_val_zero(struct tacc_type *ty);
  * possible.
  */
 struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
-                                      struct tacc_eval_context *ctx);
+                                      struct tacc_eval_context *ctx,
+                                      tacc_bool implicit_conversions);
 /*
  * Check the result type from evaluating an expression with operands of the
  * given types. Operands that don't exist are set to NULL.

@@ -1812,7 +1812,7 @@ static struct tacc_val *tacc_pp_const_eval(struct tacc_tok_iter *iter,
     ctx.target = iter->state->target;
     ctx.namespaces = NULL;
 
-    return tacc_expr_const_eval(expr, &ctx);
+    return tacc_expr_const_eval(expr, &ctx, 1);
 }
 
 /* first: borrow, iter: owning */
