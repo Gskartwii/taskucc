@@ -2250,6 +2250,7 @@ static void tacc_cg_ensure_slot_is_pair(struct tacc_cg_state *state,
 
         slot->place.pair.reg = *lo_reg;
         slot->place.pair.reg_2 = *hi_reg;
+        slot->place_kind = PLACE_REGISTER_PAIR;
         return;
     }
 
