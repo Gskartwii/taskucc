@@ -1397,8 +1397,13 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         tacc_assert(ASSERT_TODO, 0, "(_)_ consteval");
         return NULL;
     case EX_SIZEOF:
-        tacc_assert(ASSERT_TODO, 0, "sizeof _ consteval");
-        return NULL;
+        ty = tacc_expr_eval_ty(expr, ctx);
+        result = tacc_val_new();
+        result->type = tacc_get_size_type(ctx->namespaces);
+        result->value.int_value = tacc_u64_new();
+        tacc_u64_from_u32(result->value.int_value,
+                          (uint32_t) tacc_type_size(ty));
+        break;
     case EX_SIZEOF_TY:
         ty = tacc_eval_declarator(
             ctx,
