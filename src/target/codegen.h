@@ -154,6 +154,13 @@ void tacc_target_cg_store_int(struct tacc_cg_state *state,
 void tacc_target_cg_store_float(struct tacc_cg_state *state,
                                 struct tacc_type *float_type);
 /*
+ * Emit code to store the struct or union at top of vstack to memory behind the
+ * aligned pointer in second-from-top of vstack. Both vstack values are
+ * consumed.
+ */
+void tacc_target_cg_store_aggregate(struct tacc_cg_state *state,
+                                    struct tacc_type *aggr_type);
+/*
  * Emit code for both the prelude and coda of the function. When this function
  * is called, the whole body of the function has been processed.
  */

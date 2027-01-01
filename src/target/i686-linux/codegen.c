@@ -892,6 +892,25 @@ void tacc_target_cg_store_float(struct tacc_cg_state *state,
     tacc_cg_pop(state);
 }
 
+void tacc_target_cg_store_aggregate(struct tacc_cg_state *state,
+                                    struct tacc_type *aggr_type) {
+    uint32_t ptr_reg;
+    int offset;
+
+    ptr_reg = tacc_cg_ensure_over_is_single(state, REG_ANY);
+    offset = tacc_cg_ensure_top_is_scratch(state);
+
+    tacc_target_cg_memcpy(state,
+                          MEMBASE_FP,
+                          (uint32_t) offset,
+                          MEMBASE_REG,
+                          ptr_reg,
+                          tacc_type_size(aggr_type),
+                          tacc_type_alignment_p2(aggr_type));
+    tacc_cg_pop(state);
+    tacc_cg_pop(state);
+}
+
 void tacc_target_cg_float(struct tacc_cg_state *state, int index) {
     int offset;
 

@@ -451,7 +451,11 @@ static void tacc_cg_compile_assign(struct tacc_cg_state *state) {
     } else if (tacc_type_is_floating(pointed_ty)) {
         tacc_target_cg_store_float(state, pointed_ty);
     } else {
-        tacc_assert(ASSERT_TODO, 0, "store of non-arithmetic type");
+        tacc_assert(
+            ASSERT_ICE,
+            pointed_ty->kind == TYK_UNION || pointed_ty->kind == TYK_STRUCT,
+            "assigned type is not arithmetic, pointer, struct or union");
+        tacc_target_cg_store_aggregate(state, pointed_ty);
     }
 }
 
