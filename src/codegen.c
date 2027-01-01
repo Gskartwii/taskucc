@@ -835,6 +835,7 @@ static void tacc_cg_conditional_expr(struct tacc_cg_state *state,
         tacc_target_cg_emit_label(state, label_end);
         tacc_slot_free(left_slot);
         tacc_slot_free(right_slot);
+        tacc_cg_push_void(state);
         return;
     }
 
