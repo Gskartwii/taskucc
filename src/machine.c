@@ -58,6 +58,12 @@ tacc_bool tacc_val_is_truthy(struct tacc_val *val) {
 
 void tacc_val_convert(struct tacc_val *val, struct tacc_type *into) {
     struct tacc_string *str_literal;
+    struct tacc_type *non_lval;
+
+    non_lval = val->type;
+    if (non_lval->kind == TYK_LVALUE) {
+        non_lval = val->type->extra.lvalue->underlying;
+    }
 
     if (into->kind == TYK_ARRAY) {
         tacc_assert(ASSERT_DIAG,
@@ -74,17 +80,17 @@ void tacc_val_convert(struct tacc_val *val, struct tacc_type *into) {
 
     if (into->kind == TYK_PTR) {
         /* TODO: this type checking is pretty lax */
-        if (val->type->kind == TYK_PTR) {
+        if (non_lval->kind == TYK_PTR) {
             val->type = into;
             return;
         }
 
         tacc_assert(ASSERT_DIAG,
-                    val->type->kind == TYK_ARRAY,
+                    non_lval->kind == TYK_ARRAY,
                     "converting non-array/non-pointer to pointer in consteval");
         tacc_assert(
             ASSERT_ICE,
-            tacc_type_is_character(val->type->extra.array->element_type),
+            tacc_type_is_character(non_lval->extra.array->element_type),
             "converting non-string literal array to pointer in consteval");
 
         str_literal = val->value.string_literal;
@@ -95,19 +101,22 @@ void tacc_val_convert(struct tacc_val *val, struct tacc_type *into) {
         return;
     }
 
-    if (tacc_type_is_subset(val->type, into)) {
+    if (tacc_type_is_subset(non_lval, into)) {
         /* already fits into destination type */
+        val->type = into;
         return;
     }
     if (tacc_type_is_signed(into)) {
         tacc_u64_sext(val->value.int_value,
                       val->value.int_value,
                       (int) tacc_type_bit_width(into));
+        val->type = into;
         return;
     }
     tacc_u64_zext(val->value.int_value,
                   val->value.int_value,
                   (int) tacc_type_bit_width(into));
+    val->type = into;
 }
 
 void tacc_val_usual_arithmetic_conversions(struct tacc_val *a,
