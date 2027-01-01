@@ -1010,6 +1010,7 @@ void tacc_target_cg_memcpy(struct tacc_cg_state *state,
     }
     TACC_UNUSED(devnull);
 }
+
 void tacc_target_cg_clear(struct tacc_cg_state *state,
                           int offset,
                           size_t size,

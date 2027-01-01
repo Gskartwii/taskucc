@@ -633,6 +633,43 @@ void tacc_target_cg_memcpy(struct tacc_cg_state *state,
     TACC_UNUSED(devnull);
 }
 
+void tacc_target_cg_clear(struct tacc_cg_state *state,
+                          int offset,
+                          size_t size,
+                          size_t alignment) {
+    size_t i;
+    size_t devnull;
+    uint32_t tmp_reg;
+
+    TACC_UNUSED(alignment);
+
+    i = 0;
+    tmp_reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE);
+    if (size >= 4) {
+        for (devnull = i; i < size; i = i + 4) {
+            tacc_cg_output(state,
+                           "\n\t movl %s, %d(%%ebp)",
+                           tacc_target_register_as_32(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    if (size >= 2) {
+        for (devnull = i; i < size; i = i + 2) {
+            tacc_cg_output(state,
+                           "\n\t movw %s, %d(%%ebp)",
+                           tacc_target_register_as_16(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    for (devnull = i; i < size; i = i + 1) {
+        tacc_cg_output(state,
+                       "\n\t movb %s, %d(%%ebp)",
+                       tacc_target_register_as_8(tmp_reg),
+                       (int) i + offset);
+    }
+    TACC_UNUSED(devnull);
+}
+
 void tacc_target_cg_move_scratch_to_stack(struct tacc_cg_state *state,
                                           int from_fp_offset,
                                           int to_sp_offset,

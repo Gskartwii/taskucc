@@ -664,6 +664,54 @@ void tacc_target_cg_memcpy(struct tacc_cg_state *state,
     TACC_UNUSED(devnull);
 }
 
+void tacc_target_cg_clear(struct tacc_cg_state *state,
+                          int offset,
+                          size_t size,
+                          size_t alignment) {
+    size_t i;
+    size_t devnull;
+    uint32_t tmp_reg;
+
+    i = 0;
+    tmp_reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE);
+    tacc_cg_output(state,
+                   "\n\t xor %s, %s, %s",
+                   tacc_target_register_as_64(tmp_reg),
+                   tacc_target_register_as_64(tmp_reg),
+                   tacc_target_register_as_64(tmp_reg));
+    if (size >= 8 && alignment >= 3) {
+        for (devnull = i; i < size; i = i + 8) {
+            tacc_cg_output(state,
+                           "\n\t sd %s, %d(s0)",
+                           tacc_target_register_as_64(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    if (size >= 4 && alignment >= 2) {
+        for (devnull = i; i < size; i = i + 4) {
+            tacc_cg_output(state,
+                           "\n\t sw %s, %d(s0)",
+                           tacc_target_register_as_64(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    if (size >= 2 && alignment >= 1) {
+        for (devnull = i; i < size; i = i + 2) {
+            tacc_cg_output(state,
+                           "\n\t sh %s, %d(s0)",
+                           tacc_target_register_as_64(tmp_reg),
+                           (int) i + offset);
+        }
+    }
+    for (devnull = i; i < size; i = i + 1) {
+        tacc_cg_output(state,
+                       "\n\t sb %s, %d(s0)",
+                       tacc_target_register_as_64(tmp_reg),
+                       (int) i + offset);
+    }
+    TACC_UNUSED(devnull);
+}
+
 void tacc_target_cg_move_scratch_to_stack(struct tacc_cg_state *state,
                                           int from_fp_offset,
                                           int to_sp_offset,
