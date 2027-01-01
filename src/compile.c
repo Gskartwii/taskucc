@@ -143,15 +143,17 @@ int tacc_compile_emit_string_lit(struct tacc_compiler *compiler,
 static void tacc_compile_serialize_ptr(struct tacc_compiler *compiler,
                                        uint16_t *symbol_location,
                                        struct tacc_ptr_val_list *vals,
-                                       struct tacc_ptr_val *val) {
+                                       struct tacc_val *val) {
     int string_lit_id;
     size_t vals_len;
 
-    if (val->is_string_literal) {
-        string_lit_id = tacc_compile_emit_string_lit(compiler, val->str);
-        val->is_string_literal = 0;
-        tacc_dynstring_reset(val->str);
-        tacc_dynstring_printf(val->str, ".Lstring_%d", string_lit_id);
+    if (val->string_literal != NULL) {
+        string_lit_id =
+            tacc_compile_emit_string_lit(compiler, val->string_literal);
+        val->value.ptr_value->str = tacc_dynstring_new();
+        tacc_dynstring_printf(
+            val->value.ptr_value->str, ".Lstring_%d", string_lit_id);
+        val->value.ptr_value->is_owned_string = 1;
     }
 
     vals_len = tacc_ptr_val_list_len(vals);
@@ -159,7 +161,7 @@ static void tacc_compile_serialize_ptr(struct tacc_compiler *compiler,
         ASSERT_ICE, vals_len < 0xFFFF, "too many pointers in one initializer");
 
     *symbol_location = (uint16_t) (vals_len + 1);
-    tacc_ptr_val_list_push(vals, val);
+    tacc_ptr_val_list_push(vals, val->value.ptr_value);
 }
 
 static void tacc_compile_data(struct tacc_compiler *compiler,
@@ -217,12 +219,20 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
                     is_integral || entry->content->as_type->kind == TYK_PTR,
                     "non-integral/pointer static initializers");
 
-        val = tacc_expr_const_eval(entry->content->stored.stored_expr, ctx, 1);
+        val = tacc_expr_const_eval(entry->content->stored.stored_expr, ctx, 0);
         tacc_assert(
             ASSERT_DIAG, val != NULL, "non-constant static initializer");
-        tacc_assert(ASSERT_DIAG,
-                    val->type->kind != TYK_LVALUE,
-                    "lvalue is not a static initializer");
+        if (val->type->kind == TYK_LVALUE) {
+            val->type = val->type->extra.lvalue->underlying;
+            tacc_assert(
+                ASSERT_DIAG,
+                val->type->kind == TYK_ARRAY,
+                "plain non-stringliteral lvalue is not a static initializer");
+            tacc_assert(
+                ASSERT_DIAG,
+                tacc_type_is_character(val->type->extra.array->element_type),
+                "plain non-stringliteral lvalue is not a static initializer");
+        }
 
         if (is_integral) {
             tacc_val_convert(val, entry->content->as_type);
@@ -231,7 +241,7 @@ static void tacc_compile_data(struct tacc_compiler *compiler,
         } else {
             tacc_val_convert(val, entry->content->as_type);
             tacc_compile_serialize_ptr(
-                compiler, symbol_location, symbol_refs, val->value.ptr_value);
+                compiler, symbol_location, symbol_refs, val);
             /* serialize_ptr takes ownership of ptr_value */
             val->value.ptr_value = NULL;
         }

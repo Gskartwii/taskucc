@@ -13,21 +13,7 @@ struct tacc_val *tacc_val_new(void) {
 
     val = tacc_malloc(sizeof(struct tacc_val));
     val->type = NULL;
-
-    return val;
-}
-
-struct tacc_val *tacc_val_clone(struct tacc_val *orig_val) {
-    struct tacc_val *val;
-
-    val = tacc_malloc(sizeof(struct tacc_val));
-    val->type = orig_val->type;
-
-    if (tacc_val_is_integral(orig_val)) {
-        val->value.int_value = tacc_u64_clone(orig_val->value.int_value);
-    } else {
-        tacc_assert(ASSERT_TODO, 0, "non-integral vals");
-    }
+    val->string_literal = NULL;
 
     return val;
 }
@@ -57,11 +43,9 @@ tacc_bool tacc_val_is_truthy(struct tacc_val *val) {
 }
 
 void tacc_val_convert(struct tacc_val *val, struct tacc_type *into) {
-    struct tacc_string *str_literal;
-
     if (into->kind == TYK_ARRAY) {
         tacc_assert(ASSERT_DIAG,
-                    val->type->kind == TYK_ARRAY,
+                    val->type->kind == TYK_ARRAY && val->string_literal != NULL,
                     "can't consteval-convert non-array to array");
         tacc_assert(
             ASSERT_ICE,
@@ -80,17 +64,15 @@ void tacc_val_convert(struct tacc_val *val, struct tacc_type *into) {
         }
 
         tacc_assert(ASSERT_DIAG,
-                    val->type->kind == TYK_ARRAY,
+                    val->type->kind == TYK_ARRAY && val->string_literal != NULL,
                     "converting non-array/non-pointer to pointer in consteval");
         tacc_assert(
             ASSERT_ICE,
             tacc_type_is_character(val->type->extra.array->element_type),
             "converting non-string literal array to pointer in consteval");
 
-        str_literal = val->value.string_literal;
         val->value.ptr_value = tacc_ptr_val_new();
-        val->value.ptr_value->is_string_literal = 1;
-        val->value.ptr_value->str = str_literal;
+        val->value.ptr_value->str = NULL;
         val->type = into;
         return;
     }
@@ -265,11 +247,17 @@ struct tacc_val *tacc_val_from_int(int value, struct tacc_type *ty) {
 }
 
 void tacc_ptr_val_free(struct tacc_ptr_val *ptr_val) {
+    if (ptr_val->is_owned_string) {
+        tacc_dynstring_free(ptr_val->str);
+    }
     tacc_free(ptr_val->offset);
     tacc_free(ptr_val);
 }
 
 void tacc_val_free(struct tacc_val *val) {
+    if (val->string_literal != NULL) {
+        tacc_dynstring_free(val->string_literal);
+    }
     if (val->type->kind == TYK_PTR) {
         if (val->value.ptr_value != NULL) {
             tacc_ptr_val_free(val->value.ptr_value);
@@ -284,9 +272,9 @@ struct tacc_ptr_val *tacc_ptr_val_new(void) {
     struct tacc_ptr_val *ptr_val;
 
     ptr_val = tacc_malloc(sizeof(struct tacc_ptr_val));
-    ptr_val->is_string_literal = 0;
     ptr_val->str = NULL;
     ptr_val->offset = tacc_u64_new();
+    ptr_val->is_owned_string = 0;
 
     return ptr_val;
 }
@@ -1021,7 +1009,7 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
     case EX_STRING_LIT:
         result = tacc_val_new();
         result->type = tacc_eval_result_type(expr, NULL, NULL, NULL, ctx);
-        result->value.string_literal =
+        result->string_literal =
             tacc_dynstring_clone(expr->extra.string_literal);
         break;
     case EX_IDENT:
@@ -1450,10 +1438,11 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         }
     }
     if (result->type->kind == TYK_ARRAY) {
-        result->type =
+        tacc_val_convert(
+            result,
             tacc_type_to_pointer(ctx->target->pointer_ty,
                                  result->type->extra.array->element_type,
-                                 1);
+                                 1));
         return result;
     }
     if (result->type->kind == TYK_FN) {

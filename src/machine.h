@@ -9,24 +9,28 @@
 /* Representation of a pointer value for constant evaluation. */
 struct tacc_ptr_val {
     /*
-     * If true, the pointer points into a string literal. Otherwise, the pointer
-     * points into a named object or at a function.
-     */
-    tacc_bool is_string_literal;
-    /*
-     * For a string literal, the bytes of the entire string excluding its
-     * implicit NULL pointer. Otherwise, the name of the addressed object or
-     * function. Borrowed.
+     * The name of the addressed object or function. Borrowed. If the value is a
+     * string literal that has not been emitted, this is NULL.
      */
     struct tacc_string *str;
     /* Offset, in bytes, from the start of the pointed object. */
     struct tacc_u64 *offset;
+
+    /* If the str field should be freed as part of this ptr_val, true. */
+    tacc_bool is_owned_string;
 };
 
 /* Representation of a value for constant evaluation. */
 struct tacc_val {
     /* The type of the value. Borrowed. */
     struct tacc_type *type;
+
+    /*
+     * If the value is a string literal, either in pointer form, array-of-char
+     * form, or in lvalue-of-array-of-char form, this owned string stores the
+     * bytes of the string.
+     */
+    struct tacc_string *string_literal;
 
     union {
         /*
@@ -36,12 +40,6 @@ struct tacc_val {
         struct tacc_u64 *int_value;
         /* For pointer values, the value. */
         struct tacc_ptr_val *ptr_value;
-        /*
-         * For values that are arrays whose element type is a character type,
-         * the bytes of the originating string literal, excluding the implicit
-         * NULL terminator.
-         */
-        struct tacc_string *string_literal;
     } value;
 };
 
@@ -65,8 +63,6 @@ struct tacc_eval_context {
 struct tacc_val *tacc_val_new(void);
 struct tacc_ptr_val *tacc_ptr_val_new(void);
 void tacc_ptr_val_free(struct tacc_ptr_val *);
-/* Create a deep copy of a value. */
-struct tacc_val *tacc_val_clone(struct tacc_val *val);
 void tacc_val_free(struct tacc_val *val);
 /* Returns true if the value has integer type. */
 tacc_bool tacc_val_is_integral(struct tacc_val *val);
