@@ -448,19 +448,20 @@ void tacc_target_cg_store_int(struct tacc_cg_state *state,
 }
 
 void tacc_target_cg_addrof_var(struct tacc_cg_state *state,
-                               struct tacc_local_var *var) {
+                               int offset,
+                               struct tacc_type *ty) {
     uint32_t reg;
     char *reg_name;
 
     reg = tacc_target_cg_alloc_reg(state, REG_VOLATILE);
 
     reg_name = tacc_target_register_as_64(reg);
-    tacc_target_cg_off_to_t6(state, var->offset);
+    tacc_target_cg_off_to_t6(state, offset);
     tacc_cg_output(state, "\n\t mv %s, t6", reg_name);
     tacc_cg_push_reg(
         state,
         reg,
-        tacc_type_to_pointer(state->compiler->target->pointer_ty, var->ty, 1));
+        tacc_type_to_pointer(state->compiler->target->pointer_ty, ty, 1));
 }
 
 void tacc_target_cg_addrof_scratch(struct tacc_cg_state *state,

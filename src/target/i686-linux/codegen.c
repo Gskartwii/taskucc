@@ -425,7 +425,8 @@ void tacc_target_cg_store_int(struct tacc_cg_state *state,
 }
 
 void tacc_target_cg_addrof_var(struct tacc_cg_state *state,
-                               struct tacc_local_var *var) {
+                               int offset,
+                               struct tacc_type *ty) {
     uint32_t reg_place;
     uint32_t reg;
     char *reg_name;
@@ -434,11 +435,11 @@ void tacc_target_cg_addrof_var(struct tacc_cg_state *state,
     reg_place = reg;
 
     reg_name = tacc_target_register_as_32(reg);
-    tacc_cg_output(state, "\n\t leal %d(%%ebp), %s", var->offset, reg_name);
+    tacc_cg_output(state, "\n\t leal %d(%%ebp), %s", offset, reg_name);
     tacc_cg_push_reg(
         state,
         reg_place,
-        tacc_type_to_pointer(state->compiler->target->pointer_ty, var->ty, 1));
+        tacc_type_to_pointer(state->compiler->target->pointer_ty, ty, 1));
 }
 
 void tacc_target_cg_addrof_scratch(struct tacc_cg_state *state,
