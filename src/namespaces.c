@@ -1,4 +1,5 @@
 #include "namespaces.h"
+#include "dynstring.h"
 
 static struct tacc_named_type *tacc_named_type_new(void) {
     struct tacc_named_type *named_type;
@@ -197,10 +198,20 @@ void tacc_ns_add_typedef(struct tacc_namespaces *namespaces,
                          uint32_t name_ref,
                          struct tacc_type *ty) {
     struct tacc_named_type *named_type;
+    struct tacc_type *existing;
 
-    tacc_assert(ASSERT_DIAG,
-                tacc_ns_get_typedef(namespaces, name_ref) == NULL,
-                "redefinition of typedef");
+    existing = tacc_ns_get_typedef(namespaces, name_ref);
+    if (existing != NULL) {
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_compatible(existing, ty),
+                    "redefinition of typedef %s",
+                    tacc_dynstring_as_str(tacc_get_name(namespaces, name_ref)));
+        fprintf(
+            stderr,
+            "warning: compatible redefinition of typedef %s, accepting as an extension\n",
+            tacc_dynstring_as_str(tacc_get_name(namespaces, name_ref)));
+        return;
+    }
     named_type = tacc_named_type_new();
     named_type->name = name_ref;
     named_type->type = ty;
