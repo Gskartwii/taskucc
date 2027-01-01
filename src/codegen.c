@@ -497,6 +497,9 @@ static void tacc_cg_extract_bitfield(struct tacc_cg_state *state,
     top = tacc_cg_get_top(state);
     ty = top->ty;
 
+    tacc_assert(
+        ASSERT_ICE, tacc_type_is_integral(ty), "need integral type for bfx");
+
     if (width == (int) tacc_type_bit_width(ty)) {
         return;
     }
@@ -1132,7 +1135,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
                 slot = tacc_cg_get_top(state);
                 slot->ty = tacc_type_to_lvalue_bitfield(
                     state->compiler->target->pointer_ty,
-                    slot->ty,
+                    field->type,
                     (int) (field->bit_width),
                     (int) (field->bit_offset));
             } else {
