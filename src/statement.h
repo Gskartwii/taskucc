@@ -126,28 +126,30 @@ struct tacc_statement {
     /* The kind of statement. */
     enum tacc_statement_kind kind;
     union {
+        /* For STMT_LABEL, the name of the label and the wrapped statement. */
+        struct {
+            struct tacc_string *label;
+            struct tacc_statement *inner;
+        } label;
+
+        /* For STMT_GOTO, the name of the label. */
+        struct tacc_string *goto_label;
+
         /*
-         * For STMT_GOTO and STMT_LABEL, the name of the label.
-         *
-         * Contrary to C99, treat the label as a floating statement rather than
-         * a modified on another statement. This allows labels that do not point
-         * at any statement; definitely a desired extension.
-         *
-         * Hmm. This DOES alter the semantics. It permits labels pointing to
-         * declarations.
-         *
-         * It also forbids forms such as if (1) x: stmt();. Needs to be
-         * reworked.
+         * For STMT_CASE, the controlling expression and the wrapped
+         * statement.
          */
-        struct tacc_string *label;
+        struct {
+            struct tacc_expr *expr;
+            struct tacc_statement *inner;
+        } switch_case;
 
         /* For STMT_COMPOUND, the list of members embedded between braces. */
         struct tacc_compound_member_list *sub_statements;
 
         /*
-         * For STMT_CASE, the expression compared against. For STMT_EXPRESSION,
-         * the expression evaluated. For STMT_RETURN, the expression whose value
-         * should be returned.
+         * For STMT_EXPRESSION, the expression evaluated. For STMT_RETURN, the
+         * expression whose value should be returned.
          */
         struct tacc_expr *expr;
 

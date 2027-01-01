@@ -116,11 +116,18 @@ void tacc_statement_free(struct tacc_statement *statement) {
         break;
 
     case STMT_LABEL_NAMED:
+        tacc_dynstring_free(statement->extra.label.label);
+        tacc_statement_free(statement->extra.label.inner);
+        break;
     case STMT_GOTO:
-        tacc_dynstring_free(statement->extra.label);
+        tacc_dynstring_free(statement->extra.goto_label);
         break;
 
     case STMT_CASE:
+        tacc_expr_free(statement->extra.switch_case.expr);
+        tacc_statement_free(statement->extra.switch_case.inner);
+        break;
+
     case STMT_EXPRESSION:
     case STMT_RETURN:
         if (statement->extra.expr != NULL) {

@@ -2026,9 +2026,12 @@ static struct tacc_statement *tacc_parse_statement(
             tok = tacc_tok_iter_next(iter);
             if (tacc_tok_iter_accept_tok(iter, TOK_COLON)) {
                 statement->kind = STMT_LABEL_NAMED;
-                statement->extra.label = tacc_dynstring_clone(tok->str);
+                statement->extra.label.label = tacc_dynstring_clone(tok->str);
                 tacc_pp_tok_free(tok);
                 tok = NULL;
+
+                statement->extra.label.inner =
+                    tacc_parse_statement(registry, iter);
             } else {
                 statement->kind = STMT_EXPRESSION;
                 tacc_tok_iter_deaccept_pp_tok(iter, tok);
@@ -2041,11 +2044,13 @@ static struct tacc_statement *tacc_parse_statement(
         case ID_CASE:
             tacc_pp_tok_free(tacc_tok_iter_next(iter));
             statement->kind = STMT_CASE;
-            statement->extra.expr =
+            statement->extra.switch_case.expr =
                 tacc_parse_new_constant_expression(registry, iter);
             tacc_parse_assert(iter,
                               tacc_tok_iter_accept_tok(iter, TOK_COLON),
                               "expected : after case expression");
+            statement->extra.switch_case.inner =
+                tacc_parse_statement(registry, iter);
             return statement;
         case ID_DEFAULT:
             tacc_pp_tok_free(tacc_tok_iter_next(iter));
@@ -2169,7 +2174,7 @@ static struct tacc_statement *tacc_parse_statement(
             tacc_pp_tok_free(tacc_tok_iter_next(iter));
             tok = tacc_tok_iter_next(iter);
             statement->kind = STMT_GOTO;
-            statement->extra.label = tacc_dynstring_clone(tok->str);
+            statement->extra.goto_label = tacc_dynstring_clone(tok->str);
             tacc_pp_tok_free(tok);
             tok = NULL;
             tacc_parse_assert(iter,

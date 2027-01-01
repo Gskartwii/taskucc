@@ -1777,11 +1777,12 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
         break;
 
     case STMT_LABEL_NAMED:
-        tacc_target_cg_emit_named_label(state, statement->extra.label);
+        tacc_target_cg_emit_named_label(state, statement->extra.label.label);
+        tacc_cg_compile_stmt(state, statement->extra.label.inner);
         break;
 
     case STMT_GOTO:
-        tacc_target_cg_branch_named_label(state, statement->extra.label);
+        tacc_target_cg_branch_named_label(state, statement->extra.goto_label);
         break;
 
     case STMT_CASE:
@@ -1792,7 +1793,8 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
             state->switch_stack,
             tacc_cg_switch_list_len(state->switch_stack) - 1);
         switch_case = tacc_cg_switch_case_new();
-        val = tacc_expr_const_eval(statement->extra.expr, state->eval_ctx, 1);
+        val = tacc_expr_const_eval(
+            statement->extra.switch_case.expr, state->eval_ctx, 1);
         tacc_assert(ASSERT_DIAG,
                     val != NULL,
                     "case discriminator is not an integer constant");
@@ -1803,6 +1805,7 @@ static void tacc_cg_compile_stmt(struct tacc_cg_state *state,
         switch_case->discriminator = val;
         tacc_cg_switch_case_list_push(curr_switch_entry->content->cases,
                                       switch_case);
+        tacc_cg_compile_stmt(state, statement->extra.switch_case.inner);
 
         break;
     case STMT_DEFAULT:
