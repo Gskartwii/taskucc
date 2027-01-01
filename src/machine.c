@@ -451,9 +451,9 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
                         "cannot add non-integer to pointer");
             return op2_type;
         }
-        tacc_assert(tacc_type_is_arithmetic(op1_type) &&
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_arithmetic(op1_type) &&
                         tacc_type_is_arithmetic(op2_type),
-                    ASSERT_DIAG,
                     "cannot add non-arithmetic, non-pointer types");
         return tacc_get_basic_type(
             ctx->basic_types,
@@ -472,9 +472,9 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
                         "cannot subtract non-integer from pointer");
             return op1_type;
         }
-        tacc_assert(tacc_type_is_arithmetic(op1_type) &&
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_arithmetic(op1_type) &&
                         tacc_type_is_arithmetic(op2_type),
-                    ASSERT_DIAG,
                     "subtraction of non-pointer, non-integer types");
         return tacc_get_basic_type(
             ctx->basic_types,
@@ -482,9 +482,9 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
                 &conv_kind, op1_type, op2_type, ctx->basic_types));
     case EX_MUL:
     case EX_DIV:
-        tacc_assert(tacc_type_is_arithmetic(op1_type) &&
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_arithmetic(op1_type) &&
                         tacc_type_is_arithmetic(op2_type),
-                    ASSERT_DIAG,
                     "multiplicative expression with non-arithmetic types");
         return tacc_get_basic_type(
             ctx->basic_types,
@@ -494,9 +494,9 @@ struct tacc_type *tacc_eval_result_type(struct tacc_expr *expr,
     case EX_BAND:
     case EX_BOR:
     case EX_BXOR:
-        tacc_assert(tacc_type_is_integral(op1_type) &&
+        tacc_assert(ASSERT_DIAG,
+                    tacc_type_is_integral(op1_type) &&
                         tacc_type_is_integral(op2_type),
-                    ASSERT_DIAG,
                     "remainder expression with non-arithmetic types");
         return tacc_get_basic_type(
             ctx->basic_types,
@@ -1236,9 +1236,9 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         if (r_result == NULL) {
             return NULL;
         }
-        tacc_assert(tacc_val_is_arithmetic(l_result) &&
+        tacc_assert(ASSERT_TODO,
+                    tacc_val_is_arithmetic(l_result) &&
                         tacc_val_is_arithmetic(r_result),
-                    ASSERT_TODO,
                     "non-arithmetic eq consteval");
         tacc_val_usual_arithmetic_conversions(
             l_result, r_result, ctx->basic_types);
@@ -1261,9 +1261,9 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         if (r_result == NULL) {
             return NULL;
         }
-        tacc_assert(tacc_val_is_arithmetic(l_result) &&
+        tacc_assert(ASSERT_TODO,
+                    tacc_val_is_arithmetic(l_result) &&
                         tacc_val_is_arithmetic(r_result),
-                    ASSERT_TODO,
                     "non-arithmetic ne consteval");
         tacc_val_usual_arithmetic_conversions(
             l_result, r_result, ctx->basic_types);
@@ -1289,9 +1289,9 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         if (r_result == NULL) {
             return NULL;
         }
-        tacc_assert(tacc_val_is_arithmetic(l_result) &&
+        tacc_assert(ASSERT_TODO,
+                    tacc_val_is_arithmetic(l_result) &&
                         tacc_val_is_arithmetic(r_result),
-                    ASSERT_TODO,
                     "non-arithmetic ne consteval");
         tacc_val_usual_arithmetic_conversions(
             l_result, r_result, ctx->basic_types);
@@ -1314,9 +1314,9 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         if (r_result == NULL) {
             return NULL;
         }
-        tacc_assert(tacc_val_is_arithmetic(l_result) &&
+        tacc_assert(ASSERT_DIAG,
+                    tacc_val_is_arithmetic(l_result) &&
                         tacc_val_is_arithmetic(r_result),
-                    ASSERT_DIAG,
                     "non-arithmetic >= consteval");
         tacc_val_usual_arithmetic_conversions(
             l_result, r_result, ctx->basic_types);
@@ -1339,9 +1339,9 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         if (r_result == NULL) {
             return NULL;
         }
-        tacc_assert(tacc_val_is_arithmetic(l_result) &&
+        tacc_assert(ASSERT_DIAG,
+                    tacc_val_is_arithmetic(l_result) &&
                         tacc_val_is_arithmetic(r_result),
-                    ASSERT_DIAG,
                     "non-arithmetic > consteval");
         tacc_val_usual_arithmetic_conversions(
             l_result, r_result, ctx->basic_types);
