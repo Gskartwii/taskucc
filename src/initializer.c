@@ -503,9 +503,6 @@ tacc_init_evaluate_initializer(struct tacc_initializer *initializer,
                 0,
                 &ctx);
         } else {
-            tacc_assert(ASSERT_DIAG,
-                        tacc_type_is_scalar(initialized_type),
-                        "unbracketed initializer for non-scalar type");
             tacc_init_store_val(
                 initializer->value.expr, initialized_type, 0, &ctx);
         }
