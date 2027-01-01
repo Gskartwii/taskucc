@@ -205,6 +205,20 @@ static struct tacc_val *tacc_val_div(struct tacc_val *a, struct tacc_val *b) {
     return result;
 }
 
+static struct tacc_val *tacc_val_bor(struct tacc_val *a, struct tacc_val *b) {
+    struct tacc_val *result;
+
+    result = tacc_val_new();
+    result->value.int_value = tacc_u64_new();
+    result->type = a->type;
+
+    tacc_u64_or(
+        result->value.int_value, a->value.int_value, b->value.int_value);
+    /* TODO: sign-extend/zero-extend */
+
+    return result;
+}
+
 static tacc_bool tacc_val_is_ge(struct tacc_val *a, struct tacc_val *b) {
     tacc_assert(ASSERT_TODO,
                 tacc_val_is_integral(a) && tacc_val_is_integral(b),
@@ -1137,8 +1151,24 @@ struct tacc_val *tacc_expr_const_eval(struct tacc_expr *expr,
         tacc_assert(ASSERT_TODO, 0, "& consteval");
         return NULL;
     case EX_BOR:
-        tacc_assert(ASSERT_TODO, 0, "| consteval");
-        return NULL;
+        l_result = tacc_expr_const_eval(expr->op1, ctx, 1);
+        if (l_result == NULL) {
+            return NULL;
+        }
+        r_result = tacc_expr_const_eval(expr->op2, ctx, 1);
+        if (r_result == NULL) {
+            return NULL;
+        }
+        tacc_assert(ASSERT_DIAG,
+                    tacc_val_is_integral(l_result) &&
+                        tacc_val_is_integral(r_result),
+                    "cannot perform bitwise op on non-integraltypes");
+        tacc_val_usual_arithmetic_conversions(
+            l_result, r_result, ctx->basic_types);
+        result = tacc_val_bor(l_result, r_result);
+        tacc_val_free(l_result);
+        tacc_val_free(r_result);
+        break;
     case EX_BXOR:
         tacc_assert(ASSERT_TODO, 0, "^ consteval");
         return NULL;

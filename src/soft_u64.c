@@ -199,6 +199,13 @@ void tacc_u64_mul_u32(struct tacc_u64 *to,
     to->low = low;
 }
 
+void tacc_u64_or(struct tacc_u64 *to,
+                 struct tacc_u64 *left,
+                 struct tacc_u64 *right) {
+    to->low = left->low | right->low;
+    to->high = left->high | right->high;
+}
+
 void tacc_u64_lsh_n(struct tacc_u64 *to, struct tacc_u64 *left, int n) {
     int count;
     uint32_t high;
