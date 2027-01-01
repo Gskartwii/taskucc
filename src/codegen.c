@@ -488,17 +488,34 @@ static void tacc_cg_arg_promote_top(struct tacc_cg_state *state) {
     }
 }
 
+static void tacc_cg_extract_bitfield(struct tacc_cg_state *state,
+                                     int offset,
+                                     int width) {
+    struct tacc_type *ty;
+    struct tacc_slot *top;
+
+    top = tacc_cg_get_top(state);
+    ty = top->ty;
+
+    if (width == (int) tacc_type_bit_width(ty)) {
+        return;
+    }
+
+    tacc_cg_const_sint(state, (int) tacc_type_bit_width(ty) - (width + offset));
+    tacc_cg_binop(state, EX_SHL, ty);
+    tacc_cg_const_sint(state, offset);
+    tacc_cg_binop(state, EX_SHR, ty);
+}
+
 static void tacc_cg_rval_implicit_conversions(struct tacc_cg_state *state) {
     struct tacc_slot *slot;
     struct tacc_type *pointee;
+    struct tacc_type *orig_type;
 
     slot = tacc_cg_get_top(state);
     if (slot->ty->kind == TYK_LVALUE) {
-        pointee = slot->ty->extra.lvalue->underlying;
-
-        tacc_assert(ASSERT_TODO,
-                    slot->ty->extra.lvalue->bitfield_size == 0,
-                    "bitfield in lvalue");
+        orig_type = slot->ty;
+        pointee = orig_type->extra.lvalue->underlying;
 
         if (tacc_type_is_array(pointee)) {
             slot->ty = tacc_type_to_pointer(state->compiler->target->pointer_ty,
@@ -514,6 +531,12 @@ static void tacc_cg_rval_implicit_conversions(struct tacc_cg_state *state) {
                  * lvalue.
                  */
                 tacc_cg_deref(state);
+                if (orig_type->extra.lvalue->bitfield_size != 0) {
+                    tacc_cg_extract_bitfield(
+                        state,
+                        orig_type->extra.lvalue->bitfield_offset,
+                        orig_type->extra.lvalue->bitfield_size);
+                }
             }
         }
     } else if (tacc_type_is_array(slot->ty)) {
