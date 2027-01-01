@@ -2234,10 +2234,28 @@ static void tacc_cg_ensure_slot_is_pair(struct tacc_cg_state *state,
                                         struct tacc_slot *slot,
                                         uint32_t *lo_reg,
                                         uint32_t *hi_reg) {
+    int offset;
     tacc_bool lo_is_ok;
     tacc_bool hi_is_ok;
     tacc_bool swap_makes_low_ok;
     tacc_bool swap_makes_high_ok;
+
+    if (slot->place_kind == PLACE_SCRATCH) {
+        offset = slot->place.offset;
+        *lo_reg = tacc_target_cg_alloc_reg(state, *lo_reg);
+        *hi_reg = tacc_target_cg_alloc_reg(state, *hi_reg & ~(*lo_reg));
+
+        tacc_target_cg_load_scratch_pair(
+            state, offset, *lo_reg, *hi_reg, slot->ty);
+
+        slot->place.pair.reg = *lo_reg;
+        slot->place.pair.reg_2 = *hi_reg;
+        return;
+    }
+
+    tacc_assert(ASSERT_ICE,
+                slot->place_kind == PLACE_REGISTER_PAIR,
+                "expected register pair at stack top");
 
     lo_is_ok = (slot->place.pair.reg & *lo_reg) != 0;
     hi_is_ok = (slot->place.pair.reg_2 & *hi_reg) != 0;
@@ -2337,9 +2355,6 @@ void tacc_cg_ensure_top_is_pair(struct tacc_cg_state *state,
 
     slot = tacc_cg_get_top(state);
 
-    tacc_assert(ASSERT_ICE,
-                slot->place_kind == PLACE_REGISTER_PAIR,
-                "expected register pair at stack top");
     tacc_cg_ensure_slot_is_pair(state, slot, lo_reg, hi_reg);
 }
 
@@ -2350,9 +2365,6 @@ void tacc_cg_ensure_over_is_pair(struct tacc_cg_state *state,
 
     slot = tacc_cg_get_over(state);
 
-    tacc_assert(ASSERT_ICE,
-                slot->place_kind == PLACE_REGISTER_PAIR,
-                "expected register pair at stack top");
     tacc_cg_ensure_slot_is_pair(state, slot, lo_reg, hi_reg);
 }
 

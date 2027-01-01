@@ -793,6 +793,19 @@ void tacc_target_cg_load_scratch_part(struct tacc_cg_state *state,
     }
 }
 
+void tacc_target_cg_load_scratch_pair(struct tacc_cg_state *state,
+                                      int offset,
+                                      uint32_t to_reg,
+                                      uint32_t to_reg_2,
+                                      struct tacc_type *as_type) {
+    TACC_UNUSED(state);
+    TACC_UNUSED(offset);
+    TACC_UNUSED(to_reg);
+    TACC_UNUSED(to_reg_2);
+    TACC_UNUSED(as_type);
+    tacc_assert(ASSERT_ICE, 0, "attempt to load scratch pair on aarch64");
+}
+
 void tacc_target_cg_move_scratch_to_stack(struct tacc_cg_state *state,
                                           int from_fp_offset,
                                           int to_sp_offset,

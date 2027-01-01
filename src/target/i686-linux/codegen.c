@@ -545,6 +545,30 @@ void tacc_target_cg_load_scratch_part(struct tacc_cg_state *state,
                    tacc_target_register_name(to_reg, width));
 }
 
+void tacc_target_cg_load_scratch_pair(struct tacc_cg_state *state,
+                                      int offset,
+                                      uint32_t to_reg,
+                                      uint32_t to_reg_2,
+                                      struct tacc_type *ty) {
+    size_t width;
+
+    tacc_assert(ASSERT_ICE,
+                !tacc_type_is_floating(ty),
+                "no float register to load from scratch");
+
+    width = tacc_type_bit_width(ty);
+    tacc_cg_output(state,
+                   "\n\t mov%s %d(%%ebp), %s",
+                   tacc_target_op_suffix(width),
+                   offset,
+                   tacc_target_register_name(to_reg, width));
+    tacc_cg_output(state,
+                   "\n\t mov%s %d(%%ebp), %s",
+                   tacc_target_op_suffix(width),
+                   offset + 4,
+                   tacc_target_register_name(to_reg_2, width));
+}
+
 void tacc_target_cg_memcpy(struct tacc_cg_state *state,
                            enum tacc_cg_membase src_base,
                            uint32_t src_descriptor,

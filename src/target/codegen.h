@@ -176,6 +176,15 @@ void tacc_target_cg_load_scratch_part(struct tacc_cg_state *state,
                                       int offset,
                                       uint32_t to_reg,
                                       struct tacc_type *as_type);
+/*
+ * Emit code to load a spilled integer pair from scratch memory into a pair of
+ * integer registers.
+ */
+void tacc_target_cg_load_scratch_pair(struct tacc_cg_state *state,
+                                      int offset,
+                                      uint32_t to_reg,
+                                      uint32_t to_reg_2,
+                                      struct tacc_type *as_type);
 /* Emit code to copy data from scratch memory into a stack-allocated region. */
 void tacc_target_cg_move_scratch_to_stack(struct tacc_cg_state *state,
                                           int from_fp_offset,
