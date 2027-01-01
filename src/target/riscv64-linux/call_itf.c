@@ -163,6 +163,7 @@ tacc_target_callitf_parts_from_arg(struct tacc_type *arg_type,
     case TYK_VLA:
     case TYK_DECAYING_VLA:
     case TYK_FN:
+    case TYK_LVALUE:
         tacc_assert(ASSERT_ICE, 0, "unnormalized function param type");
         break;
     case TYK_STRUCT:
@@ -235,6 +236,7 @@ static struct tacc_callitf *tacc_target_callitf_begin(
     case TYK_VLA:
     case TYK_DECAYING_VLA:
     case TYK_ARRAY:
+    case TYK_LVALUE:
         tacc_assert(ASSERT_DIAG, 0, "invalid return type");
         break;
     }

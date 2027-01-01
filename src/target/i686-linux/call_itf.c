@@ -79,6 +79,7 @@ static struct tacc_callitf *tacc_target_callitf_begin(
     case TYK_VLA:
     case TYK_DECAYING_VLA:
     case TYK_ARRAY:
+    case TYK_LVALUE:
         tacc_assert(ASSERT_DIAG, 0, "invalid return type");
         break;
     }
