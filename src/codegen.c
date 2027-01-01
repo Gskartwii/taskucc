@@ -896,6 +896,7 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
     struct tacc_field *field;
     struct tacc_local_var *var;
     struct tacc_global_object *object;
+    struct tacc_string *string_lit;
     int index;
     uint32_t saved_reg;
     int label_end;
@@ -1043,12 +1044,14 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         break;
 
     case EX_NAME_OF_FUNC:
-        tacc_assert(ASSERT_TODO, 0, "__FUNCTION__");
-        break;
-
     case EX_STRING_LIT:
-        index = tacc_compile_emit_string_lit(state->compiler,
-                                             expr->extra.string_literal);
+        if (expr->kind == EX_STRING_LIT) {
+            string_lit = expr->extra.string_literal;
+        } else {
+            string_lit =
+                tacc_get_name(state->eval_ctx->namespaces, state->func_name);
+        }
+        index = tacc_compile_emit_string_lit(state->compiler, string_lit);
 
         base_ty = tacc_cg_basic_type(state, TYK_CHAR);
         ty = tacc_type_new();
@@ -1058,9 +1061,8 @@ static void tacc_cg_compile_expr(struct tacc_cg_state *state,
         ty->extra.array->element_type = base_ty;
         ty->extra.array->dimension = tacc_u64_new();
 
-        tacc_u64_from_u32(
-            ty->extra.array->dimension,
-            ((uint32_t) tacc_dynstring_len(expr->extra.string_literal)) + 1);
+        tacc_u64_from_u32(ty->extra.array->dimension,
+                          ((uint32_t) tacc_dynstring_len(string_lit)) + 1);
         tacc_target_cg_string(
             state,
             index,
